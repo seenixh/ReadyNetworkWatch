@@ -80,12 +80,53 @@ public static class Startup
         if (elevated)
         {
             var r = Schtasks($"/Create /F /TN \"{TaskName}\" /TR \"\\\"{Exe}\\\" --minimized\" /SC ONLOGON /RL HIGHEST /DELAY 0000:20");
-            if (r.ok) return (true, "Ready Network Watch will start with Windows with full capture (as administrator).");
+            if (r.ok)
+            {
+                FixTask();
+                return (true, "Ready Network Watch will start with Windows with full capture (as administrator).");
+            }
         }
         using var k = Registry.CurrentUser.CreateSubKey(RunKey);
         k.SetValue(RunValue, $"\"{Exe}\" --minimized");
         return (true, elevated ? "Scheduled task failed; using the standard startup entry (limited mode)."
                                : "Ready Network Watch will start with Windows (limited mode — run as administrator once and re-enable for full capture).");
+    }
+
+    /// <summary>
+    /// A task made with schtasks gets Windows' defaults: it is stopped after 3 days, doesn't start while a laptop runs on
+    /// battery, and is stopped when it switches to battery. Ready Network Watch should run for as long as you're signed
+    /// in, on any power, so this lifts those three limits (leaving the rest of the task alone). Needs administrator
+    /// rights: the task runs with highest privileges. Used by Start with Windows, by Setup (--fix-startup-task) and at
+    /// each elevated start, which repairs tasks made by older versions. True when the task has no limits (now or already).
+    /// </summary>
+    public static bool FixTask(string name = TaskName)
+    {
+        try
+        {
+            if (Type.GetTypeFromProgID("Schedule.Service") is not { } type) return false;
+            dynamic service = Activator.CreateInstance(type)!;
+            service.Connect();
+            dynamic folder = service.GetFolder("\\");
+            dynamic task;
+            try { task = folder.GetTask(name); }
+            catch (System.Runtime.InteropServices.COMException) { return false; }   // no such task
+            dynamic definition = task.Definition;
+            dynamic settings = definition.Settings;
+            if ((string)settings.ExecutionTimeLimit == "PT0S" && !(bool)settings.DisallowStartIfOnBatteries && !(bool)settings.StopIfGoingOnBatteries)
+                return true;
+            settings.ExecutionTimeLimit = "PT0S";              // no time limit (the default is 3 days)
+            settings.DisallowStartIfOnBatteries = false;
+            settings.StopIfGoingOnBatteries = false;
+            const int TaskUpdate = 4, LogonInteractiveToken = 3;
+            folder.RegisterTaskDefinition(name, definition, TaskUpdate, null, null, LogonInteractiveToken, null);
+            Log.Info($"Sign-in task \"{name}\": removed the 3-day time limit and the battery conditions");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Could not update the sign-in task \"{name}\": {ex.Message}");
+            return false;
+        }
     }
 
     /// <summary>Starts the elevated sign-in task now (no permission prompt). False if there is no such task.</summary>

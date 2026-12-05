@@ -42,6 +42,13 @@ internal static class Program
         if (args.Length == 2 && args[0] == "--make-icon") { IconWriter.Write(args[1]); return; }
         if (args.Length == 2 && args[0] == "--render-tray") { IconWriter.RenderTray(args[1]); return; }
         AppPaths.Ensure();
+        // Setup: take Windows' 3-day limit and battery conditions off the sign-in task it just made (see Startup.FixTask).
+        if (args.Length == 1 && args[0].StartsWith("--fix-startup-task", StringComparison.OrdinalIgnoreCase))
+        {
+            var task = args[0].Length > 19 && args[0][18] == '=' ? args[0][19..] : null;
+            Environment.ExitCode = (task == null ? Startup.FixTask() : Startup.FixTask(task)) ? 0 : 1;
+            return;
+        }
         bool Flag(string f) => args.Contains(f, StringComparer.OrdinalIgnoreCase);
         string? Arg(string name) => args.FirstOrDefault(a => a.StartsWith(name + "=", StringComparison.OrdinalIgnoreCase))?[(name.Length + 1)..];
         bool demo = Flag("--demo"), minimized = Flag("--minimized"), devTools = Flag("--devtools");
@@ -105,6 +112,8 @@ internal static class Program
         Log.Info($"Starting Ready Network Watch engine (demo={demo}, elevated={Capture.EtwCaptureSource.IsElevated()})");
         using var host = new EngineHost(demo, minimized);
         if (!Start(host)) return;
+        // Sign-in tasks made before 1.6.1 stop the engine after 3 days and on battery power: lift that once.
+        if (!demo && host.Engine.Elevated) ThreadPool.QueueUserWorkItem(_ => Startup.FixTask());
 
         bool StartUi(bool min) => ShellLauncher.Start(Environment.ProcessPath!, host.UiArgs(min, devTools), AppContext.BaseDirectory);
         if (StartUi(minimized))

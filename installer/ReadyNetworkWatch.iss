@@ -114,6 +114,8 @@ Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""{
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""{#CompanionRule}"" dir=in action=allow protocol=UDP localport=47821 remoteip=localsubnet program=""{app}\{#AppExe}"" profile=any enable=yes"; Flags: runhidden waituntilterminated; Check: IsCompanion
 ; Same task the app makes from Settings > Start with Windows: at sign-in, as administrator (full capture), 20 s after sign-in.
 Filename: "{sys}\schtasks.exe"; Parameters: "/Create /F /TN ""{#TaskName}"" /TR ""\""{app}\{#AppExe}\"" --minimized"" /SC ONLOGON /RL HIGHEST /DELAY 0000:20"; Flags: runhidden waituntilterminated; StatusMsg: "Setting up start at sign-in..."; Tasks: startup
+; schtasks leaves Windows' defaults on the task: stop it after 3 days, and don't run it on battery. The app lifts those.
+Filename: "{app}\{#AppExe}"; Parameters: "--fix-startup-task"; Flags: runhidden waituntilterminated; Tasks: startup
 ; With the task, start as the signed-in user: the app hands over to the task and opens with full capture.
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{code:ProductName}}"; Flags: nowait postinstall skipifsilent runasoriginaluser; Tasks: startup
 ; Without it, start it from here: setup already runs as administrator, so this is full capture too.

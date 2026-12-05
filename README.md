@@ -104,7 +104,7 @@ powershell -ExecutionPolicy Bypass -File installer\build-installer.ps1
 
 The script publishes a self-contained build, so the PC you install on doesn't need .NET. It takes the version from `<Version>` in `src\ReadyNetworkWatch\ReadyNetworkWatch.csproj`.
 
-Setup installs to `C:\Program Files\Ready Network Watch` and adds a Start menu shortcut (a desktop icon is optional). The **Start when I sign in, with full capture** option is on by default. It creates the same administrator sign-in task as **Settings → Start with Windows**. Starting Ready Network Watch from the Start menu then hands over to that task, so you get full capture without a UAC prompt. Running the installer again upgrades in place.
+Setup installs to `C:\Program Files\Ready Network Watch` and adds a Start menu shortcut (a desktop icon is optional). The **Start when I sign in, with full capture** option is on by default. It creates the same administrator sign-in task as **Settings → Start with Windows**. The task has no time limit and also runs on battery power (Windows would otherwise stop it after 3 days, and not run it on battery); tasks made by versions before 1.6.1 are corrected the next time the app starts with full capture. Starting Ready Network Watch from the Start menu then hands over to that task, so you get full capture without a UAC prompt. Running the installer again upgrades in place.
 
 ### Updates
 
