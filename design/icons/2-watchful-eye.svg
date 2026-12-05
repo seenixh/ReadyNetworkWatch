@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Watchful eye</title>
+  <defs><linearGradient id="g2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F7DB84"/><stop offset=".55" stop-color="#D6A93C"/><stop offset="1" stop-color="#A8791F"/></linearGradient></defs>
+  <rect width="64" height="64" rx="14" fill="#0D0D0F"/>
+  <path d="M5 32C14 15 50 15 59 32C50 49 14 49 5 32Z" fill="url(#g2)"/>
+  <circle cx="32" cy="32" r="12.5" fill="#0D0D0F"/>
+  <g fill="none" stroke="#E2B955" stroke-width="1.8">
+    <ellipse cx="32" cy="32" rx="5" ry="12.5"/>
+    <path d="M19.5 32h25"/>
+  </g>
+  <circle cx="36.5" cy="27" r="2.6" fill="#F7DB84"/>
+</svg>

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Network nodes</title>
+  <defs><linearGradient id="g4" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F7DB84"/><stop offset=".55" stop-color="#D6A93C"/><stop offset="1" stop-color="#A8791F"/></linearGradient></defs>
+  <rect width="64" height="64" rx="14" fill="#0D0D0F"/>
+  <g stroke="#D6A93C" stroke-width="2.4" stroke-linecap="round" fill="none">
+    <path d="M32 33L32 14M32 33L50.1 27.1M32 33L43.2 48.4M32 33L20.8 48.4M32 33L13.9 27.1" stroke-opacity=".9"/>
+    <path d="M32 14L50.1 27.1L43.2 48.4L20.8 48.4L13.9 27.1Z" stroke-opacity=".5"/>
+  </g>
+  <g fill="url(#g4)">
+    <circle cx="32" cy="33" r="6"/>
+    <circle cx="32" cy="14" r="4"/><circle cx="50.1" cy="27.1" r="4"/><circle cx="43.2" cy="48.4" r="4"/>
+    <circle cx="20.8" cy="48.4" r="4"/><circle cx="13.9" cy="27.1" r="4"/>
+  </g>
+</svg>

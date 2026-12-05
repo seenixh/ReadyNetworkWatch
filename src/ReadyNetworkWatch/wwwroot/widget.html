@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'">
+  <title>Ready Network Watch widget</title>
+  <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/widget.css">
+</head>
+<body class="widget">
+  <header id="hdr" title="Drag to move · drag an edge to resize · double-click to open the dashboard · right-click for options">
+    <img src="img/logo.svg" alt="" class="w-logo">
+    <span class="w-name" id="wname">Ready Network Watch</span>
+    <span class="w-mode" id="mode" title=""></span>
+    <span class="w-grow"></span>
+    <button class="w-btn" id="pcbtn" aria-haspopup="menu" aria-expanded="false"></button>
+    <button class="w-btn" id="stbtn" aria-pressed="false"></button>
+    <button class="w-btn" id="pin" aria-pressed="false"></button>
+    <button class="w-btn" id="open" title="Open the dashboard"></button>
+    <button class="w-btn" id="menu" title="Options: what to show, where the widget sits"></button>
+  </header>
+  <!-- which PC the widget shows: this one or a monitored PC (opened by the PC button) -->
+  <div class="w-pcmenu" id="pcmenu" role="menu" hidden></div>
+
+  <section class="w-map" id="map">
+    <div class="w-empty" id="map-empty"></div>
+    <div class="w-legend" id="legend" title="Each dot is a server. Colour: which way most of its data went.">
+      <span><i class="dot down"></i>Incoming</span><span><i class="dot up"></i>Outgoing</span>
+    </div>
+  </section>
+
+  <!-- speed tests: shown in place of the map while the gauge button in the header is on -->
+  <section class="w-st" id="stpanel">
+    <div class="wst-live" id="wst-live"></div>
+    <div class="wst-btns" id="wst-btns"></div>
+    <div class="wst-list" id="wst-list"></div>
+  </section>
+
+  <section class="w-speed" id="speed" title="Double-click for reports">
+    <div class="w-rates">
+      <div title="Download speed"><i class="k down"></i><b id="b-down">—</b></div>
+      <div title="Upload speed"><i class="k up"></i><b id="b-up">—</b></div>
+    </div>
+    <div class="w-chart" id="chart" title="Last 2 minutes: download above the line, upload below"></div>
+  </section>
+
+  <section class="w-usage" id="usage" title="Internet data used this month. Double-click for details.">
+    <span class="lbl">This month</span><span class="usage-bar"><i></i></span><b id="u-val">—</b>
+  </section>
+
+  <section class="w-sec" id="conns">
+    <div class="w-stats" id="stats" title="Double-click for the connections list"></div>
+    <div class="w-list" id="list"></div>
+  </section>
+
+  <section class="w-sec" id="sent">
+    <div class="w-stats"><span class="ttl"><i class="k up"></i>Most data sent</span><span class="w-since"></span></div>
+    <div class="w-list" id="sent-list"></div>
+  </section>
+
+  <section class="w-sec" id="recv">
+    <div class="w-stats"><span class="ttl"><i class="k down"></i>Most data received</span><span class="w-since"></span></div>
+    <div class="w-list" id="recv-list"></div>
+  </section>
+
+  <!-- drag zones for resizing the frameless window -->
+  <div class="rz l" data-edge="l"></div><div class="rz r" data-edge="r"></div><div class="rz t" data-edge="t"></div><div class="rz b" data-edge="b"></div>
+  <div class="rz tl" data-edge="tl"></div><div class="rz tr" data-edge="tr"></div><div class="rz bl" data-edge="bl"></div><div class="rz br" data-edge="br"></div>
+
+  <span id="probe" hidden></span>
+  <div class="tooltip" id="tooltip" role="tooltip"></div>
+  <script type="module" src="js/widget.js"></script>
+</body>
+</html>

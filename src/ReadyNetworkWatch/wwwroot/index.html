@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'">
+  <title>Ready Network Watch</title>
+  <link rel="icon" href="img/logo.svg">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <div class="shell">
+    <nav class="side" aria-label="Main">
+      <div class="brand"><img src="img/logo.svg" alt=""><div>Ready Network Watch<small id="brand-sub">Network monitor</small></div></div>
+      <div class="nav" id="nav">
+        <a href="#/map" data-r="map"><span data-ic="globe"></span>World map</a>
+        <a href="#/live" data-r="live"><span data-ic="list"></span>Connections<span class="count" id="n-conns"></span></a>
+        <a href="#/apps" data-r="apps"><span data-ic="apps"></span>Apps<span class="count" id="n-apps"></span></a>
+        <a href="#/network" data-r="network"><span data-ic="wifi"></span>Network</a>
+        <a href="#/reports" data-r="reports"><span data-ic="chart"></span>Reports</a>
+        <a href="#/search" data-r="search"><span data-ic="search"></span>Search</a>
+        <a href="#/alerts" data-r="alerts"><span data-ic="bell"></span>Alerts<span class="count" id="n-alerts"></span></a>
+        <a href="#/threats" data-r="threats" title="Blocklists of known-bad servers (off until you turn them on)"><span data-ic="shieldAlert"></span>Threat lists<span class="count" id="n-threats"></span></a>
+        <a href="#/settings" data-r="settings"><span data-ic="sliders"></span>Settings</a>
+      </div>
+      <div class="pcs" id="pcs" aria-label="Monitored PCs">
+        <div class="pcs-h">Monitored PCs</div>
+        <div id="pc-list"></div>
+        <button class="pc-add" id="pc-add" type="button" title="Pair with a PC running Ready Network Watch Companion">+ Add a PC</button>
+      </div>
+      <div class="spacer"></div>
+      <a class="side-update" id="side-update" href="#/settings?focus=updates" hidden></a>
+      <div class="side-live">
+        <div class="row"><span class="modepill" id="modepill"><i></i><span>Starting…</span></span></div>
+        <div id="side-spark"></div>
+        <div class="row muted" style="justify-content:space-between"><span>Session</span><span id="side-total">—</span></div>
+        <a class="side-usage" id="side-usage" href="#/network" hidden><span class="row muted" style="justify-content:space-between"><span>This month</span><span id="side-usage-v"></span></span><span class="usage-bar"><i></i></span></a>
+      </div>
+    </nav>
+    <main>
+      <header class="top">
+        <div class="pc-chip" id="pc-chip" hidden></div>
+        <div style="min-width:0">
+          <h1 id="title">World map</h1>
+          <div class="sub" id="subtitle"></div>
+        </div>
+        <div class="grow"></div>
+        <div class="rates" aria-live="off">
+          <div class="rate" title="Current download speed"><i class="k down"></i><b id="r-down">—</b><span>down</span></div>
+          <div class="rate" title="Current upload speed"><i class="k up"></i><b id="r-up">—</b><span>up</span></div>
+        </div>
+        <button class="btn icon ghost" id="btn-pause" title="Pause capture"></button>
+        <button class="btn icon ghost" id="btn-widget" title="Show or hide the desktop widget"></button>
+      </header>
+      <div class="banner" id="banner"></div>
+      <section id="page"></section>
+    </main>
+  </div>
+  <aside class="drawer" id="drawer" aria-label="Details"></aside>
+  <div class="tooltip" id="tooltip" role="tooltip"></div>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

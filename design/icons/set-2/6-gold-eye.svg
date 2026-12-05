@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Gold eye</title>
+  <defs><linearGradient id="a6" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F7DB84"/><stop offset=".55" stop-color="#D6A93C"/><stop offset="1" stop-color="#A8791F"/></linearGradient></defs>
+  <path d="M0 32C12 0 52 0 64 32C52 64 12 64 0 32Z" fill="url(#a6)"/>
+  <circle cx="32" cy="32" r="16" fill="#0D0D0F"/>
+  <circle cx="38" cy="26" r="5" fill="#F7DB84"/>
+</svg>

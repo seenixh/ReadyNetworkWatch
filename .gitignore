@@ -1,0 +1,23 @@
+# Build output
+bin/
+obj/
+dist/
+installer/Output/
+installer/publish/
+*.pdb
+
+# IDE and tools
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+.claude/
+
+# Runtime leftovers (the app keeps its data in %LOCALAPPDATA%\ReadyNetworkWatch, never here)
+*.log
+*.db
+*.db-shm
+*.db-wal
+*.mmdb
+TestResults/

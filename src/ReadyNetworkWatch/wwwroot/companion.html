@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'">
+  <title>Ready Network Watch Companion</title>
+  <link rel="icon" href="img/logo.svg">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body class="comp-body">
+  <div class="comp">
+    <header class="comp-head">
+      <img src="img/logo.svg" alt="">
+      <div class="grow">
+        <h1>Ready Network Watch Companion</h1>
+        <div class="muted" id="c-sub">Records this PC's network traffic for the PCs you pair it with.</div>
+      </div>
+      <span class="modepill" id="c-mode"><i></i><span>Starting…</span></span>
+    </header>
+    <div id="c-main" class="comp-main"></div>
+  </div>
+  <div class="tooltip" id="tooltip" role="tooltip"></div>
+  <script type="module" src="js/companion.js"></script>
+</body>
+</html>

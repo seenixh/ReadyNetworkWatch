@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Shield globe</title>
+  <defs><linearGradient id="g6" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F7DB84"/><stop offset=".55" stop-color="#D6A93C"/><stop offset="1" stop-color="#A8791F"/></linearGradient></defs>
+  <path d="M32 3L55 11V30C55 45 45 55 32 61C19 55 9 45 9 30V11Z" fill="#0D0D0F"/>
+  <circle cx="32" cy="30" r="15" fill="url(#g6)"/>
+  <g fill="none" stroke="#0D0D0F" stroke-width="2.2">
+    <ellipse cx="32" cy="30" rx="6" ry="15"/>
+    <path d="M17 30h30M32 15v30M19 22.5h26M19 37.5h26"/>
+  </g>
+</svg>

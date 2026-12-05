@@ -1,0 +1,131 @@
+/* Desktop widget: header, then optional sections (map, speed, three lists). Everything but the map has a fixed
+   height; the map takes whatever is left, so live updates never change its size. */
+html, body.widget { height: 100%; }
+body.widget {
+  margin: 0; overflow: hidden; background: var(--surface-1); color: var(--text-1); font: 12px var(--font);
+  display: flex; flex-direction: column; user-select: none;
+}
+.widget header {
+  flex: none; display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 4px 0 9px; cursor: default;
+  background: var(--surface-2); border-bottom: 1px solid var(--border);
+}
+.widget .w-logo { width: 14px; height: 14px; }
+.widget .w-name { font-weight: 600; font-size: 11.5px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.widget .w-mode { width: 7px; height: 7px; border-radius: 50%; background: var(--good); flex: none; }
+.widget .w-mode.limited { background: var(--warning); }
+.widget .w-mode.demo { background: var(--series-7); }
+.widget .w-mode.paused { background: var(--text-3); }
+.widget .w-mode.off { background: var(--critical); }
+.widget .w-grow { flex: 1; }
+.widget .k { width: 9px; height: 3px; border-radius: 2px; display: inline-block; }
+.widget .k.down { background: var(--down); } .widget .k.up { background: var(--up); }
+.widget .w-btn { width: 24px; height: 22px; border: 0; border-radius: 5px; background: transparent; color: var(--text-2); display: grid; place-items: center; cursor: pointer; padding: 0; flex: none; }
+.widget .w-btn:hover { background: var(--surface-3); color: var(--text-1); }
+.widget .w-btn.on { color: var(--accent); }
+/* Which PC the widget shows: its name replaces the app name, in gold like the dashboard's selected PC. */
+.widget .w-name.remote { color: var(--gold); }
+.widget #pcbtn.on { color: var(--gold); }
+.widget .w-pcmenu {
+  position: absolute; top: 30px; right: 6px; z-index: 30; min-width: 200px; max-width: calc(100vw - 12px); max-height: calc(100vh - 36px);
+  overflow-y: auto; background: var(--surface-2); border: 1px solid var(--border-strong); border-radius: 8px; box-shadow: var(--shadow);
+  padding: 4px; display: grid; gap: 1px;
+}
+.widget .w-pcmenu[hidden] { display: none; }
+.widget .w-pcm-h { font-size: 10.5px; font-weight: 600; letter-spacing: .4px; text-transform: uppercase; color: var(--text-3); padding: 4px 8px 3px; }
+.widget .w-pci {
+  display: flex; align-items: center; gap: 8px; border: 0; background: transparent; color: var(--text-1); text-align: left;
+  padding: 6px 8px; border-radius: 5px; cursor: pointer; font-size: 12px; min-width: 0;
+}
+.widget .w-pci:hover { background: var(--surface-3); }
+.widget .w-pci.on { color: var(--gold); font-weight: 600; }
+.widget .w-pci .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.widget .w-pci .sub { color: var(--text-3); font-size: 11px; font-weight: 400; white-space: nowrap; }
+.widget .w-pci .ic { margin-left: auto; flex: none; }
+.widget .w-pci.add { color: var(--accent); border-top: 1px solid var(--border); border-radius: 0 0 5px 5px; margin-top: 3px; }
+.widget .w-pci.add .ic { margin-left: 0; }
+.widget .w-pcm-note { font-size: 11.5px; color: var(--text-2); padding: 2px 8px 6px; max-width: 230px; line-height: 1.4; }
+
+/* map: right under the header, fills whatever the other sections leave */
+.widget .w-map { position: relative; flex: 1 1 0; min-height: 0; }
+.widget .w-map .wm { position: absolute; inset: 0; }
+.widget .w-empty { position: absolute; inset: 0; display: none; place-items: center; text-align: center; padding: 16px; color: var(--text-2); z-index: 2; pointer-events: auto; background: color-mix(in srgb, var(--surface-1) 70%, transparent); }
+.widget .w-empty.show { display: grid; }
+.widget .w-empty a { color: var(--accent); cursor: pointer; }
+.widget .w-legend {
+  position: absolute; left: 6px; bottom: 5px; z-index: 1; display: flex; gap: 10px; padding: 2px 7px; border-radius: 9px;
+  font-size: 10.5px; color: var(--text-2); background: color-mix(in srgb, var(--surface-1) 78%, transparent); pointer-events: none;
+}
+.widget .w-legend span { display: inline-flex; align-items: center; gap: 4px; }
+.widget .w-legend .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+.widget .w-legend .dot.down { background: var(--down); } .widget .w-legend .dot.up { background: var(--up); }
+
+/* traffic speed: a slim strip under the map, both rates stacked beside a two-minute mirror chart */
+.widget .w-speed { flex: none; display: flex; align-items: center; gap: 10px; height: 40px; box-sizing: border-box; padding: 3px 10px; border-top: 1px solid var(--border); }
+.widget .w-rates { flex: none; display: flex; flex-direction: column; gap: 1px; min-width: 96px; }
+.widget .w-rates div { display: flex; align-items: center; gap: 6px; font: 600 13px/16px var(--font-display); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.widget .w-chart { flex: 1; min-width: 0; height: 30px; }
+.widget .w-chart svg { display: block; width: 100%; height: 100%; }
+
+/* lists (open connections, most sent, most received): a summary line and exactly five rows each */
+.widget .w-sec { flex: none; border-top: 1px solid var(--border); padding: 4px 6px 6px; }
+.widget .w-stats { display: flex; gap: 10px; padding: 0 4px 3px; color: var(--text-2); font-size: 11px; white-space: nowrap; overflow: hidden; }
+.widget .w-stats b { color: var(--text-1); font-weight: 600; }
+.widget .w-stats .ttl { display: inline-flex; align-items: center; gap: 6px; color: var(--text-1); font-weight: 600; }
+.widget .w-since { margin-left: auto; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; }
+.widget .w-list { display: grid; grid-template-rows: repeat(5, 21px); }
+.widget .w-row { display: grid; grid-template-columns: 16px minmax(40px, auto) minmax(0, 1fr) 68px; gap: 6px; align-items: center; padding: 0 4px; border-radius: 5px; cursor: pointer; min-width: 0; white-space: nowrap; }
+.widget .w-row:hover { background: var(--surface-2); }
+.widget .w-row .nm { overflow: hidden; text-overflow: ellipsis; max-width: 180px; }
+.widget .w-row .sub { overflow: hidden; text-overflow: ellipsis; color: var(--text-3); font-size: 11px; }
+.widget .w-row .v { text-align: right; font-variant-numeric: tabular-nums; color: var(--text-2); }
+.widget .w-row .ph { width: 16px; height: 16px; }
+.widget .w-row.empty, .widget .w-row.none { cursor: default; background: none; }
+.widget .w-row.none { display: block; color: var(--text-3); padding-top: 3px; white-space: normal; }
+
+/* monthly data use: one slim line */
+.widget .w-usage { flex: none; display: flex; align-items: center; gap: 8px; height: 24px; padding: 0 10px; border-top: 1px solid var(--border); font-size: 11px; color: var(--text-2); white-space: nowrap; }
+.widget .w-usage .usage-bar { flex: 1; min-width: 30px; height: 5px; }
+.widget .w-usage .usage-bar[hidden] { display: block; visibility: hidden; }
+.widget .w-usage b { color: var(--text-1); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* speed tests, in place of the map */
+.widget .w-st { display: none; flex: 1 1 0; min-height: 0; flex-direction: column; gap: 6px; padding: 8px 10px; overflow: auto; }
+.widget.st-mode .w-map { display: none; }
+.widget.st-mode .w-st { display: flex; }
+.widget .wst-live .st-live { padding: 8px 10px; gap: 5px; }
+.widget .wst-live .st-big b { font-size: 26px; }
+.widget .wst-live .st-big small { font-size: 12px; }
+.widget .wst-live .st-samples { height: 26px; }
+.widget .wst-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding: 2px 2px 0; }
+.widget .wst-head .big { font: 600 22px/1.1 var(--font-display); font-variant-numeric: tabular-nums; }
+.widget .wst-head .big small { font-size: 12px; color: var(--text-2); font-weight: 500; }
+.widget .wst-head .dim { font-size: 11px; }
+.widget .wst-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+.widget .wst-btns .btn { height: 24px; padding: 0 8px; font-size: 11.5px; gap: 5px; }
+.widget .wst-list { display: grid; }
+.widget .wst-row { display: grid; grid-template-columns: 16px minmax(60px, auto) minmax(0, 1fr) auto; gap: 6px; align-items: center; height: 21px; padding: 0 2px; white-space: nowrap; font-size: 11.5px; }
+.widget .wst-row .ic { color: var(--text-2); }
+.widget .wst-row .nm { overflow: hidden; text-overflow: ellipsis; max-width: 120px; }
+.widget .wst-row .fig { overflow: hidden; text-overflow: ellipsis; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.widget .wst-row .fig b { color: var(--text-1); }
+.widget .wst-row .ago { color: var(--text-3); font-size: 10.5px; }
+.widget .wst-note { color: var(--text-3); font-size: 11px; }
+.widget .dlg { width: calc(100vw - 24px); max-width: 420px; padding: 14px; font-size: 12px; }
+.widget .dlg h3 { font-size: 14px; }
+.widget .dlg p { margin-bottom: 10px; }
+
+.widget.no-speed .w-speed, .widget.no-map .w-map, .widget.no-conns #conns, .widget.no-sent #sent, .widget.no-recv #recv, .widget.no-usage #usage { display: none; }
+/* with the map off (and no speed tests in its place), the remaining sections sit at the top */
+.widget.no-map:not(.st-mode)::after { content: ""; flex: 1; }
+
+/* resize zones along the frameless window's edges */
+.widget .rz { position: fixed; z-index: 60; }
+.widget .rz.l, .widget .rz.r { top: 8px; bottom: 8px; width: 5px; cursor: ew-resize; }
+.widget .rz.l { left: 0; } .widget .rz.r { right: 0; }
+.widget .rz.t, .widget .rz.b { left: 8px; right: 8px; height: 4px; cursor: ns-resize; }
+.widget .rz.t { top: 0; } .widget .rz.b { bottom: 0; }
+.widget .rz.tl, .widget .rz.tr, .widget .rz.bl, .widget .rz.br { width: 10px; height: 10px; }
+.widget .rz.tl { left: 0; top: 0; cursor: nwse-resize; } .widget .rz.br { right: 0; bottom: 0; cursor: nwse-resize; }
+.widget .rz.tr { right: 0; top: 0; cursor: nesw-resize; } .widget .rz.bl { left: 0; bottom: 0; cursor: nesw-resize; }
+
+.widget .tooltip { max-width: 280px; font-size: 11.5px; }
