@@ -58,7 +58,8 @@ All screenshots show demo mode (generated sample traffic). More in [Screenshots]
   - data used this month, with your allowance if you set one.
 
   The gauge button next to the pin swaps the map for speed tests: the live readout, buttons for the internet and Wi-Fi/Ethernet tests, and your latest results. While the tests show, the button becomes a globe; press it to bring the map back. The PC button shows a monitored PC in the widget instead of this one: pick it from the list (its name replaces the app name, in gold) and pick this PC to go back; the widget remembers the choice. Right-click exclusions then go to that PC, and opening the dashboard opens it on that PC. Hovering a dot shows its details in a card beside the widget, so it doesn't cover the map. Right-clicking a server (a dot or a list row) offers to exclude it, its host name, its app, its company or its country. The pin button keeps the widget on top; unpinned, it is a normal window, or it can sit on the desktop behind your windows. Drag the top edge to move it (it snaps to screen edges). Drag any edge or corner to resize it, up to 880 × 1000. Double-click it to open the dashboard.
-- **Themes**: dark, dark grey, medium grey, light grey and light, or follow Windows (Settings → Appearance). Each grey has its own chart and map colours, checked to stay readable on that grey (medium grey uses lighter colours for every mark).
+- **Themes**: dark, dark gray, medium gray, light gray and light, or follow Windows (Settings → Appearance & units). Each gray has its own chart and map colors, checked to stay readable on that gray (medium gray uses lighter colors for every mark).
+- **Settings**: beside the cards is a list of the sections that follows the scrolling; click one to go to it. **Find a setting** above it (Ctrl+F) finds a setting by the words on it, in its description or among its choices, the best matches first. Enter or a click goes to one and outlines it for a moment, the arrow keys go through the results, and Esc clears the search. In a narrow window the list makes way for the settings.
 - **Tray icon**: the app's gold up/down mark, full size. Each arrow turns solid black while data moves that way (up = sending, down = receiving) and fades when idle. Paused shows a pause sign; limited mode adds an amber dot. Hover it for current speeds and the top apps.
 - **Monitored PCs**: watch other PCs from this one. Install **Ready Network Watch Companion** on another PC (the same installer; choose *Companion*), pair it with a one-time code, and it appears under **Monitored PCs** in the sidebar. Click a PC and every page (map, connections, apps, network, reports, search, alerts, settings) shows that PC; its name is in the page header, the selected PC is in gold, a dot shows whether it is online (hover for its address and when its data last arrived), and a red badge counts its new alerts. Right-click a PC to rename or remove it. More under [Watching other PCs](#watching-other-pcs).
 - **Exclusions**: traffic you don't want to see. Exclude an IP address, a host name (which also covers its subdomains), an app, a company or a country from the widget's right-click menu, a server's details panel, an app's page, Search, or **Settings → Exclusions**. Excluded traffic isn't counted, mapped, recorded or alerted on, and reports leave out history recorded before you excluded it. It is not blocked; use a firewall rule for that. Removing an exclusion brings its history back into reports.
@@ -73,8 +74,8 @@ All screenshots show demo mode (generated sample traffic). More in [Screenshots]
 | **Reports**: totals, bandwidth over time, top apps and kinds of services | **Network**: this month's data use for all PCs, and speed tests |
 | ![Threat lists: the warnings switch, the lists, and blocklisted servers this session](docs/screenshots/threat-lists.png) | ![A monitored PC: the Apps page showing another PC's traffic](docs/screenshots/monitored-pc.png) |
 | **Threat lists**: warnings about known-bad servers (off until you turn them on) | **Monitored PCs**: another PC's apps, viewed through its companion |
-| ![The world map in the light grey theme](docs/screenshots/theme-light-grey.png) | ![The companion window on another PC, showing a pairing code](docs/screenshots/companion.png) |
-| **Themes**: the light grey theme | **Companion**: the window on a monitored PC, with a pairing code |
+| ![The world map in the light gray theme](docs/screenshots/theme-light-grey.png) | ![The companion window on another PC, showing a pairing code](docs/screenshots/companion.png) |
+| **Themes**: the light gray theme | **Companion**: the window on a monitored PC, with a pairing code |
 
 ## Running it
 
@@ -102,7 +103,7 @@ To build `installer\Output\ReadyNetworkWatch-Setup-<version>.exe` (needs [Inno S
 powershell -ExecutionPolicy Bypass -File installer\build-installer.ps1
 ```
 
-The script publishes a self-contained build, so the PC you install on doesn't need .NET. It takes the version from `<Version>` in `src\ReadyNetworkWatch\ReadyNetworkWatch.csproj`.
+The script publishes a self-contained build, so the PC you install on doesn't need .NET. It takes the version from `<Version>` in `src\ReadyNetworkWatch\ReadyNetworkWatch.csproj`, and writes `ReadyNetworkWatch-Setup-<version>.exe.sha256` next to the installer for the GitHub release.
 
 Setup installs to `C:\Program Files\Ready Network Watch` and adds a Start menu shortcut (a desktop icon is optional). The **Start when I sign in, with full capture** option is on by default. It creates the same administrator sign-in task as **Settings → Start with Windows**. The task has no time limit and also runs on battery power (Windows would otherwise stop it after 3 days, and not run it on battery); tasks made by versions before 1.6.1 are corrected the next time the app starts with full capture. Starting Ready Network Watch from the Start menu then hands over to that task, so you get full capture without a UAC prompt. Running the installer again upgrades in place.
 
@@ -110,10 +111,12 @@ Setup installs to `C:\Program Files\Ready Network Watch` and adds a Start menu s
 
 New versions are published as [GitHub releases](https://github.com/seenixh/ReadyNetworkWatch/releases). Each release has the installer and a `.sha256` checksum file for it.
 
-- **The app** checks GitHub a minute after it starts and then once a day. When there's a new version, the sidebar says so, the tray shows a notification once, and **Settings → Updates** offers **Download and install**. It downloads the installer, checks it against the published checksum (and GitHub's own checksum of the file), and runs it after you confirm and Windows asks for administrator rights. Setup closes Ready Network Watch, updates it, keeps your history and settings, and starts it again.
-- **The companion** checks the same way and shows the new version at the top of its window, with an **Update** button. Each PC updates itself; the main PC doesn't update its companions.
-- The check is an anonymous request to `api.github.com`; nothing about your PCs or your traffic is sent. Turn it off under **Settings → Updates** (app) or at the bottom of the companion window. **Check now** still works when it's off.
-- You can always download an installer from the releases page yourself and run it over the installed version.
+- **Settings → Updates and source code** (in the companion, its window) shows your version, when GitHub was last checked, and a **Check for updates** button. When there's a new version, the card shows its notes with **Download and install**, **Release page** and **Skip this version**. The sidebar and the tray also say so once (not for a skipped version).
+- **Download and install** gets the installer and checks it: its size, the published checksum, GitHub's own checksum of the file, that it's the Ready Network Watch installer and that it's newer. Windows then asks for administrator rights. Setup closes Ready Network Watch (the engine too), installs the update with its progress showing, and opens it again on the Updates card, which says whether the update went in, and if not, why. If you decline Windows' prompt, nothing changes and the card says so. History, settings and paired PCs are kept.
+- **Updates are installed only when you click Download and install**, because Setup needs administrator rights; the app never installs one by itself or from an elevated background task.
+- **Check for updates automatically** (on by default) checks a minute after the app starts and then about once a day. The check is an anonymous request to `api.github.com`; nothing about you, your PCs or your traffic is sent. **Check for updates** still works when it's off.
+- **The companion** updates the same way, from its own window. Each PC updates itself; the main PC doesn't update its companions.
+- You can always download an installer from the releases page yourself and run it over the installed version. Versions before 1.7.0 install updates their old way (Setup closes the app and starts it again), which still works.
 
 The app used to be called Traffic Atlas. Installing Ready Network Watch over it removes the old program folder, shortcuts, sign-in task and capture sessions, and keeps your firewall blocks. On its first start the app moves your history, settings and location database from `%LOCALAPPDATA%\TrafficAtlas` to `%LOCALAPPDATA%\ReadyNetworkWatch`.
 
@@ -135,7 +138,7 @@ How it works:
 - **Data usage**: the Network page shows this month's internet use for all PCs together, and for each PC. The monthly allowance and its 80% / 100% alerts count all PCs, since they share the connection.
 - **Speed tests**: **To another PC** gets a one-click button for each paired PC (no code to type).
 - **Location database**: the main PC sends its database to each companion (and each new monthly edition), so companions never download one.
-- **Offline PCs**: a companion keeps recording while the main PC can't reach it (PC asleep, off the network). Its traffic shows again when it's back; the sidebar dot turns grey meanwhile. If its address changes, the main PC finds it again on the network.
+- **Offline PCs**: a companion keeps recording while the main PC can't reach it (PC asleep, off the network). Its traffic shows again when it's back; the sidebar dot turns gray meanwhile. If its address changes, the main PC finds it again on the network.
 - The companion starts at sign-in like the full app (same elevated sign-in task), not at boot before anyone signs in.
 - The widget shows this PC unless you pick another with its PC button. Its theme, units and layout always belong to the PC it runs on.
 
@@ -164,7 +167,7 @@ To try every screen with realistic sample traffic (stored separately from your r
 dotnet run --project src\ReadyNetworkWatch -- --demo
 ```
 
-Other flags: `--minimized` (start in the tray), `--devtools` (enable WebView2 dev tools). For testing and screenshots: `--data-dir=<folder>` runs a separate copy with its own data (for example a main app and a `--companion` side by side), and `--pc-name=<name>` shows that name instead of the computer's.
+Other flags: `--minimized` (start in the tray), `--devtools` (enable WebView2 dev tools). For testing and screenshots: `--data-dir=<folder>` (or the `READYNETWORKWATCH_DATA` environment variable) runs a separate copy with its own data (for example a main app and a `--companion` side by side), and `--pc-name=<name>` shows that name instead of the computer's. A test copy never uses the sign-in task. When it isn't running as administrator, it can take releases from a test feed (`READYNETWORKWATCH_UPDATE_URL`, which may be on this PC). Installers built with `/DTestDir=<folder>` install into `<folder>\app` for the current user only and change nothing else on the PC, for trying updates with such a copy. `--test-updates=<report file>` runs checks of the update logic that need no network.
 
 ## Data & privacy
 
@@ -172,7 +175,7 @@ Other flags: `--minimized` (start in the tray), `--devtools` (enable WebView2 de
 - Minute-level history is kept 3 days and hourly history 365 days. Both can be changed in Settings, where you can also export or delete everything.
 - The dashboard is served only on `127.0.0.1` and protected by a random per-install token.
 - The app itself makes only these network requests:
-  - the update check (api.github.com), a minute after start and once a day, unless you turn it off in Settings → Updates; installers download from github.com only when you choose to install;
+  - the update check (api.github.com), a minute after start and once a day, unless you turn it off in Settings → Updates and source code; installers download from github.com only when you choose to install;
   - the location database download (download.db-ip.com), when you start it, or monthly if you turn that on;
   - "detect my location" (api.ipify.org), when you click it;
   - threat lists, once you turn them on: spamhaus.org every 12 hours, feodotracker.abuse.ch every 2 hours, and any list URLs you add;

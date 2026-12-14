@@ -24,7 +24,7 @@ internal sealed class EngineClient : IDisposable
 
     public sealed record TopApp(string Name, double Rate);
     public sealed record Status(double Up, double Down, bool Paused, string Mode, bool Demo, bool Elevated, int Pid, List<TopApp> Top,
-        string? Role = null, string? Shared = null, string? Pairing = null);
+        string? Role = null, string? Shared = null, string? Pairing = null, bool UpdateCard = false);
 
     /// <summary>Companion window actions (pair, stopPairing, allowChanges, remove).</summary>
     public async Task Companion(string action)
@@ -32,10 +32,17 @@ internal sealed class EngineClient : IDisposable
         using var body = new StringContent(JsonSerializer.Serialize(new { action }), Encoding.UTF8, "application/json");
         using var r = await _http.PostAsync("/api/companion", body);
     }
-    /// <summary>Tells the engine whether the update installer started (started | declined | failed).</summary>
-    public async Task UpdateResult(string result, string? detail = null)
+    /// <summary>Tells the engine about the update's Setup: started (with its process ID), closing, declined or failed.</summary>
+    public async Task UpdateResult(string result, string? detail = null, int pid = 0)
     {
-        using var body = new StringContent(JsonSerializer.Serialize(new { action = "setupResult", result, detail }), Encoding.UTF8, "application/json");
+        using var body = new StringContent(JsonSerializer.Serialize(new { action = "setupResult", result, detail, pid }), Encoding.UTF8, "application/json");
+        using var r = await _http.PostAsync("/api/update", body);
+    }
+
+    /// <summary>Tells the engine the window opened on the Updates card after an update.</summary>
+    public async Task UpdateCardShown()
+    {
+        using var body = new StringContent(JsonSerializer.Serialize(new { action = "shown" }), Encoding.UTF8, "application/json");
         using var r = await _http.PostAsync("/api/update", body);
     }
 

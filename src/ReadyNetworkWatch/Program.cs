@@ -41,6 +41,12 @@ internal static class Program
     {
         if (args.Length == 2 && args[0] == "--make-icon") { IconWriter.Write(args[1]); return; }
         if (args.Length == 2 && args[0] == "--render-tray") { IconWriter.RenderTray(args[1]); return; }
+        // Checks of the update logic (no network): --test-updates=<report file>; the exit code is the number that failed.
+        if (args.Length == 1 && args[0].StartsWith("--test-updates=", StringComparison.OrdinalIgnoreCase))
+        {
+            Environment.ExitCode = UpdateSelfTest.Run(args[0][15..].Trim('"'));
+            return;
+        }
         AppPaths.Ensure();
         // Setup: take Windows' 3-day limit and battery conditions off the sign-in task it just made (see Startup.FixTask).
         if (args.Length == 1 && args[0].StartsWith("--fix-startup-task", StringComparison.OrdinalIgnoreCase))
@@ -52,7 +58,11 @@ internal static class Program
         bool Flag(string f) => args.Contains(f, StringComparer.OrdinalIgnoreCase);
         string? Arg(string name) => args.FirstOrDefault(a => a.StartsWith(name + "=", StringComparison.OrdinalIgnoreCase))?[(name.Length + 1)..];
         bool demo = Flag("--demo"), minimized = Flag("--minimized"), devTools = Flag("--devtools");
+        // Setup opens Ready Network Watch again with this after an update it was started for (installed or not).
+        bool afterUpdate = Flag("--after-update");
         var names = Names.For(demo);
+        // A test copy's programs (Setup, and the copy it opens again) keep to its data folder.
+        if (AppPaths.DevDataDir is { } testData) Environment.SetEnvironmentVariable(AppPaths.DataDirVariable, testData);
 
         Application.ThreadException += (_, e) => Log.Error("UI thread exception", e.Exception);
         AppDomain.CurrentDomain.UnhandledException += (_, e) => Log.Error("Unhandled exception", e.ExceptionObject as Exception);
@@ -77,13 +87,14 @@ internal static class Program
 
         if (Flag("--engine") || Capture.EtwCaptureSource.IsElevated())
         {
-            RunEngine(names, demo, minimized, devTools);
+            RunEngine(names, demo, minimized, devTools, afterUpdate);
             return;
         }
 
         // The elevated sign-in task (the installer's "full capture" option, or Settings → Start with Windows while
         // running as administrator) gives full capture with no permission prompt: start it and let it take over.
-        if (!demo && after == null && !Flag("--no-task") && Startup.State() == "task" && Startup.RunTask())
+        // A test copy (its own data folder) never starts the installed copy's task.
+        if (!demo && after == null && !Flag("--no-task") && AppPaths.DevDataDir == null && Startup.State() == "task" && Startup.RunTask())
         {
             for (var i = 0; i < 100; i++)                    // up to 25 s for the engine and its window process
             {
@@ -98,22 +109,22 @@ internal static class Program
             Log.Info("Sign-in task did not start Ready Network Watch; continuing in limited mode");
         }
 
-        RunSingleProcess(names, demo, minimized, devTools);
+        RunSingleProcess(names, demo, minimized, devTools, afterUpdate);
     }
 
     // ------------------------------------------------------------------ roles
 
     /// <summary>Engine only (normally elevated); the windows run in a normal process started through the shell.</summary>
-    private static void RunEngine(Names names, bool demo, bool minimized, bool devTools)
+    private static void RunEngine(Names names, bool demo, bool minimized, bool devTools, bool afterUpdate)
     {
         Log.Role = "engine";
         var mutex = TryOwn(names.EngineMutex, out var first);
         if (!first) { SignalShow(names.ShowEvent, allowForeground: true); return; }
         Log.Info($"Starting Ready Network Watch engine (demo={demo}, elevated={Capture.EtwCaptureSource.IsElevated()})");
-        using var host = new EngineHost(demo, minimized);
+        using var host = new EngineHost(demo, minimized, afterUpdate);
         if (!Start(host)) return;
         // Sign-in tasks made before 1.6.1 stop the engine after 3 days and on battery power: lift that once.
-        if (!demo && host.Engine.Elevated) ThreadPool.QueueUserWorkItem(_ => Startup.FixTask());
+        if (!demo && host.Engine.Elevated && AppPaths.DevDataDir == null) ThreadPool.QueueUserWorkItem(_ => Startup.FixTask());
 
         bool StartUi(bool min) => ShellLauncher.Start(Environment.ProcessPath!, host.UiArgs(min, devTools), AppContext.BaseDirectory);
         if (StartUi(minimized))
@@ -130,13 +141,13 @@ internal static class Program
     }
 
     /// <summary>Limited mode: engine and windows in this one (unelevated) process.</summary>
-    private static void RunSingleProcess(Names names, bool demo, bool minimized, bool devTools)
+    private static void RunSingleProcess(Names names, bool demo, bool minimized, bool devTools, bool afterUpdate)
     {
         var mutex = TryOwn(names.EngineMutex, out var first);
         if (!first) { SignalShow(names.ShowEvent, allowForeground: true); return; }
         var uiMutex = TryOwn(names.UiMutex, out _);
         Log.Info($"Starting Ready Network Watch (demo={demo}, minimized={minimized})");
-        using var host = new EngineHost(demo, minimized);
+        using var host = new EngineHost(demo, minimized, afterUpdate);
         if (!Start(host)) return;
         RunUi(names, new EngineClient(host.Web.Port, host.Settings.Token), demo, minimized, devTools, Environment.ProcessId, inProcess: true);
         GC.KeepAlive(mutex); GC.KeepAlive(uiMutex);

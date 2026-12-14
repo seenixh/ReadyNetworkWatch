@@ -1,28 +1,47 @@
 // Settings: capture mode, location, geolocation database, alerts, widget, appearance, data & privacy, updates.
-import { REPO, api, post, action, getSettings, saveSettings, getMeta, live, inHost, pc, isRemote, remoteInfo, pcLabel, selectPc } from '../api.js';
-import { esc, icon, fmtBytes, fmtDec, fmtTime, fmtAgo, fmtNum, toast, confirmBox, h } from '../util.js';
+// Beside the cards is a list of them with Find a setting above it (settings-index.js).
+import { post, action, getSettings, saveSettings, getMeta, live, inHost, pc, isRemote, remoteInfo, pcLabel, selectPc } from '../api.js';
+import { esc, icon, fmtBytes, fmtDec, fmtTime, fmtAgo, toast, confirmBox, h } from '../util.js';
 import { openExternal } from '../details.js';
-import { addPcDialog, renamePc, removePc, refreshPcs } from '../pcs.js';
+import { addPcDialog, renamePc, removePc } from '../pcs.js';
+import { mountUpdates } from '../updates.js';
+import { attachIndex } from '../settings-index.js';
 
 let st = null;
 
 const sw = (id, on) => `<label class="switch"><input type="checkbox" id="${id}" ${on ? 'checked' : ''}><span></span></label>`;
 const row = (title, desc, ctl, id = '') => `<div class="set-row" ${id ? `id="${id}"` : ''}><div><div class="t">${title}</div>${desc ? `<div class="d">${desc}</div>` : ''}</div><div class="ctl">${ctl}</div></div>`;
-const THEMES = [['dark', 'Dark'], ['dark-grey', 'Dark grey'], ['medium-grey', 'Medium grey'], ['light-grey', 'Light grey'], ['light', 'Light'], ['system', 'Match Windows (dark or light)']];
+// (The keys keep their old spelling: they're saved in settings.json.)
+const THEMES = [['dark', 'Dark'], ['dark-grey', 'Dark gray'], ['medium-grey', 'Medium gray'], ['light-grey', 'Light gray'], ['light', 'Light'], ['system', 'Match Windows (dark or light)']];
 const seg = (id, opts, val) => `<div class="seg-ctl" id="${id}">${opts.map(([k, l]) => `<button data-k="${k}" class="${k === val ? 'on' : ''}">${l}</button>`).join('')}</div>`;
 
 export async function mount(el, { params, setTitle }) {
   setTitle('Settings', 'How Ready Network Watch captures, stores and shows your traffic');
-  st = { el, focus: params.get('focus') };
+  el.innerHTML = `
+    <div class="set-wrap"><div class="set-page">
+      <aside class="set-index" aria-label="Settings sections and search">
+        <div class="set-find">${icon('search', 14)}<input class="input" type="search" placeholder="Find a setting" aria-label="Find a setting" autocomplete="off" spellcheck="false"
+            title="Type a word or two to find a setting (Ctrl+F). Enter goes to the first one found, the arrow keys go through them, and Esc clears the search.">
+          <button type="button" class="set-find-x" hidden title="Clear the search (Esc)" aria-label="Clear the search">${icon('x', 12)}</button></div>
+        <div class="set-none" hidden>No setting has those words. Try fewer words, or others.</div>
+        <div class="set-list" role="listbox" aria-label="Settings sections"></div>
+      </aside>
+      <div class="set-scroll"><div class="page-pad settings"></div></div>
+    </div></div>`;
+  st = { el, page: el.querySelector('.settings'), scroller: el.querySelector('.set-scroll'), focus: params.get('focus') };
+  st.index = attachIndex({ index: el.querySelector('.set-index'), page: st.page, scroller: st.scroller });
   await render();
-  if (st.focus) focusSection(st.focus);
+  if (st?.focus) focusSection(st.focus);
 }
 
 export function update(arg, params) {
   if (params.get('focus')) focusSection(params.get('focus'));
 }
 
-export function unmount() { clearInterval(st?.geoTimer); clearInterval(st?.pcsTimer); clearTimeout(st?.thrTimer); clearTimeout(st?.updTimer); st?.unsub?.(); st = null; }
+export function unmount() {
+  clearInterval(st?.geoTimer); clearInterval(st?.pcsTimer); clearTimeout(st?.thrTimer);
+  st?.updates?.destroy(); st?.index?.destroy(); st?.unsub?.(); st = null;
+}
 
 // ---------------------------------------------------------------- countries and companies for the watch and exclusion forms
 
@@ -68,7 +87,7 @@ function fillList(dl, kind) {
 function focusSection(id) {
   const sec = st?.el.querySelector(`#sec-${id}`);
   if (!sec) return;
-  sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  st.index.goToSection(sec);
   sec.classList.add('flash');
   setTimeout(() => sec.classList.remove('flash'), 1600);
 }
@@ -82,8 +101,10 @@ async function render() {
     : m.mode === 'etw' ? ['Full capture', 'Running as administrator: every connection, with exact bytes sent and received per app, plus DNS names.']
     : ['Limited mode', 'Without administrator rights Windows shows which apps connect where, but not how many bytes each connection moves. ' + esc(m.modeDetail || '')];
 
-  st.el.innerHTML = `
-    <div class="page-pad settings">
+  // The Updates card keeps itself current: keep it (and what it shows) when the rest is drawn again.
+  const updates = st.page.querySelector('#sec-updates');
+  updates?.remove();
+  st.page.innerHTML = `
       <section class="card" id="sec-capture">
         <div class="card-h"><h2>${icon('network', 16)} Capture</h2></div>
         ${row(`Mode: <span class="modepill ${m.demo ? 'demo' : m.mode === 'etw' ? '' : 'limited'}"><i></i><span>${modeText[0]}</span></span>`, modeText[1],
@@ -200,22 +221,17 @@ async function render() {
         <div id="fw"></div>
       </section>
 
-      <section class="card" id="sec-updates">
-        <div class="card-h"><h2>${icon('download', 16)} Updates</h2><span class="sub">new versions from GitHub</span></div>
-        <div id="upd"></div>
-        ${row('Check for new versions automatically', `A minute after Ready Network Watch starts, then once a day. It asks <span class="mono">api.github.com</span> for the latest release of <a href="${REPO}" data-ext>seenixh/ReadyNetworkWatch</a>; nothing about this PC or its traffic is sent. New versions install only when you say so.`, sw('checkUpdates', s.checkForUpdates !== false))}
-      </section>
+      <section class="card" id="sec-updates"></section>
 
       <section class="card about" id="sec-about">
         <div class="card-h"><h2>${icon('info', 16)} About</h2></div>
         <p><b>Ready Network Watch ${esc(m.version || '')}</b> · listening on 127.0.0.1:${m.port} (this PC only) · data in <span class="mono">${esc(m.dataDir || '')}</span></p>
-        <p>Source code, releases and problem reports: <a href="${REPO}" data-ext>github.com/seenixh/ReadyNetworkWatch</a> · <a href="${REPO}/issues" data-ext>Report a problem</a>.
-          Made by seenixh, with Claude (Anthropic's AI model) as co-developer.</p>
+        <p>Made by seenixh, with Claude (Anthropic's AI model) as co-developer. The source code, releases and problem reports are under Updates and source code, above.</p>
         <p>IP geolocation by <a href="https://db-ip.com" data-ext>DB-IP</a>, licensed under <a href="https://creativecommons.org/licenses/by/4.0/" data-ext>CC BY 4.0</a>. Country shapes from <a href="https://www.naturalearthdata.com" data-ext>Natural Earth</a> (public domain).</p>
         <p>Threat lists: <a href="https://www.spamhaus.org/blocklists/do-not-route-or-peer/" data-ext>Spamhaus DROP</a> © The Spamhaus Project, and <a href="https://feodotracker.abuse.ch" data-ext>Feodo Tracker</a> by abuse.ch (CC0). Internet speed tests by <a href="https://www.measurementlab.net" data-ext>Measurement Lab (M-Lab)</a> NDT; M-Lab publishes test results as open data.</p>
         <p>Built with .NET, WebView2, Microsoft.Diagnostics.Tracing.TraceEvent (MIT), MaxMind.Db (Apache 2.0) and SQLite (public domain).</p>
-      </section>
-    </div>`;
+      </section>`;
+  if (updates) st.page.querySelector('#sec-updates').replaceWith(updates);
 
   renderGeo();
   renderUsage();
@@ -223,7 +239,7 @@ async function render() {
   renderExclusions();
   renderFirewall();
   bind();
-  if (!isRemote()) renderUpdates();
+  if (!isRemote() && !st.updates) st.updates = mountUpdates(st.page.querySelector('#sec-updates'), { openUrl: openExternal });
   if (isRemote()) remoteMode();
   else {
     renderPcsCard();
@@ -232,57 +248,7 @@ async function render() {
   }
   st.unsub?.();
   st.unsub = live.subscribe(() => { if (st && live.usage !== st.usageShown) renderUsage(); });
-}
-
-// ---------------------------------------------------------------- updates
-
-/** This PC's copy: what GitHub has, and installing a new version (a paired PC's companion updates itself). */
-async function renderUpdates(u) {
-  if (!st) return;
-  u ||= await api('/api/update').catch(() => null);
-  const box = st?.el.querySelector('#upd');
-  if (!box || !u) return;
-  const busy = ['downloading', 'starting'].includes(u.phase);
-  const a = u.available;
-  let html;
-  if (busy) {
-    html = row(esc(u.message || 'Installing…'), u.phase === 'downloading' ? `${Math.round((u.progress || 0) * 100)}% · checked against its published checksum before it runs`
-      : 'Windows asks for permission; Setup then closes Ready Network Watch, updates it and starts it again.',
-      `<div class="progress" style="width:200px"><i style="width:${(u.progress || 0) * 100}%"></i></div>`);
-  } else if (a) {
-    const when = a.published ? ` Released ${new Date(a.published).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}.` : '';
-    html = row(`${icon('download', 14)} Version ${esc(a.version)} is available`,
-      `You have ${esc(u.current)}.${when} <a href="${esc(a.url)}" data-ext>What's new</a>${a.size ? ` · ${fmtBytes(a.size)} download` : ''}`
-        + (u.phase === 'failed' || u.phase === 'started' ? `<br><span style="color:${u.phase === 'failed' ? 'var(--critical-text)' : 'var(--text-2)'}">${esc(u.message || '')}</span>` : ''),
-      `<button class="btn primary" data-u="install" ${u.demo ? 'disabled title="Demo mode doesn\'t install updates"' : ''}>${icon('download', 14)} Download and install</button>`);
-  } else {
-    const status = u.checking ? 'Checking GitHub for a new version…'
-      : u.outcome === 'upToDate' ? `You have the latest version.${u.checkedAt ? ` Checked ${esc(fmtAgo(u.checkedAt))}.` : ''}`
-      : u.outcome === 'none' ? 'No versions have been published on GitHub yet.'
-      : u.outcome === 'failed' ? `<span style="color:var(--serious)">${esc(u.error || 'The update check failed.')}</span>`
-      : u.demo ? 'Demo mode doesn\'t check on its own. Check now to see what GitHub has.' : 'Not checked yet.';
-    html = row(`Ready Network Watch ${esc(u.current)}`, status,
-      `<button class="btn" data-u="check" ${u.checking ? 'disabled' : ''}>${icon('refresh', 14)} Check now</button>`);
-  }
-  if (box.dataset.html !== html) {
-    box.dataset.html = html;
-    box.innerHTML = html;
-    box.querySelectorAll('a[data-ext]').forEach(x => x.onclick = e => { e.preventDefault(); openExternal(x.href); });
-    box.querySelector('[data-u=check]')?.addEventListener('click', async e => {
-      e.currentTarget.disabled = true;
-      const r = await post('/api/update', { action: 'check' }).catch(err => ({ ok: false, message: err.message }));
-      if (r.state) renderUpdates(r.state); else toast(r.message || 'The update check failed.', 'error', 5000);
-    });
-    box.querySelector('[data-u=install]')?.addEventListener('click', async () => {
-      if (!await confirmBox(`Install Ready Network Watch ${a.version}?`,
-        'It is downloaded from GitHub and checked against its published checksum. Then Windows asks for permission, and Setup closes Ready Network Watch, updates it and starts it again. Your history and settings are kept.', 'Install')) return;
-      const r = await post('/api/update', { action: 'install' }).catch(err => ({ ok: false, message: err.message }));
-      if (!r.ok) toast(r.message || 'The update could not start.', 'error', 6000);
-      renderUpdates(r.state);
-    });
-  }
-  clearTimeout(st.updTimer);
-  if (busy || u.checking) st.updTimer = setTimeout(() => renderUpdates(), 800);
+  st.index.refresh();
 }
 
 // ---------------------------------------------------------------- paired PCs
@@ -489,7 +455,7 @@ function renderFirewall() {
 }
 
 function bind() {
-  const el = st.el;
+  const el = st.page;
   const $ = s => el.querySelector(s);
   const save = async (patch, msg = 'Saved') => {
     try { st.s = await saveSettings(patch); toast(msg, 'ok', 1500); } catch (e) { toast('Could not save: ' + e.message, 'error'); }
@@ -499,7 +465,6 @@ function bind() {
   bindSwitch('reverseDns', 'reverseDns');
   for (const k of ['alertNewApps', 'alertNewCountries', 'alertInbound', 'alertUnsigned', 'notifyAlerts', 'startMinimized', 'closeToTray', 'alertUsage']) bindSwitch(k, k);
   bindSwitch('geoAuto', 'geoAutoUpdate');
-  bindSwitch('checkUpdates', 'checkForUpdates');
   $('#usageCap').onchange = e => {
     const v = Math.max(0, Math.min(1_000_000, +e.target.value || 0)); e.target.value = v;
     save({ usageCapGb: v }).then(() => setTimeout(() => live.poll(), 600));
@@ -588,7 +553,7 @@ function bind() {
       }
     };
   });
-  el.querySelectorAll('a[data-ext]').forEach(a => a.onclick = e => { e.preventDefault(); openExternal(a.href); });
+  st.page.querySelectorAll('section:not(#sec-updates) a[data-ext]').forEach(a => a.onclick = e => { e.preventDefault(); openExternal(a.href); });
 }
 
 function segBind(sel, fn) {

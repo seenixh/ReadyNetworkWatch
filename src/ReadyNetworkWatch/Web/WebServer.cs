@@ -238,6 +238,8 @@ public sealed class WebServer : IAsyncDisposable
                     top = e.TopAppsNow(2).Select(t => new { name = t.app, rate = t.rate }),
                     role = Companion != null ? "companion" : "main",
                     shared = Companion?.SharedWith, pairing = Companion?.PairingCode,
+                    // After an update: open the window on the Updates card (once).
+                    updateCard = Updates?.ShowCard == true,
                 },
             });
         });
@@ -291,14 +293,23 @@ public sealed class WebServer : IAsyncDisposable
                 case "check":
                     await Updates.CheckAsync(manual: true);
                     return Results.Json(new { ok = true, state = Updates.State() });
+                // Download and install; Cancel while it downloads.
                 case "install":
                 {
-                    var (ok, message) = Updates.Install();
+                    var (ok, message) = Updates.InstallOrCancel();
                     return Results.Json(new { ok, message, state = Updates.State() });
                 }
-                // The window process reports whether Setup started (or the administrator prompt was declined).
+                case "skip":
+                    Updates.ToggleSkip();
+                    return Results.Json(new { ok = true, state = Updates.State() });
+                // The window process reports on Setup: started (with its process ID), closing, declined or failed.
                 case "setupResult":
-                    Updates.SetupResult(body["result"]?.ToString() ?? "", body["detail"]?.ToString());
+                    Updates.SetupResult(body["result"]?.ToString() ?? "", body["detail"]?.ToString(),
+                        int.TryParse(body["pid"]?.ToString(), out var pid) ? pid : 0);
+                    return Results.Json(new { ok = true });
+                // The window opened on the Updates card after an update.
+                case "shown":
+                    Updates.CardShown();
                     return Results.Json(new { ok = true });
                 default: return Results.BadRequest(new { ok = false, message = "Unknown action" });
             }

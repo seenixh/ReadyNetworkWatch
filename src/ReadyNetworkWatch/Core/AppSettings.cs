@@ -7,10 +7,16 @@ namespace ReadyNetworkWatch.Core;
 public static class AppPaths
 {
     // Before DataDir: static initializers run in the order they are written.
-    /// <summary>The folder given with --data-dir (testing only), or null.</summary>
+    /// <summary>
+    /// A test copy's own data folder (testing only): --data-dir=&lt;folder&gt;, or READYNETWORKWATCH_DATA, which programs
+    /// a test copy starts (Setup, and the copy Setup opens again after an update) inherit. Null for a normal copy.
+    /// </summary>
     public static string? DevDataDir { get; } = Environment.GetCommandLineArgs()
         .FirstOrDefault(a => a.StartsWith("--data-dir=", StringComparison.OrdinalIgnoreCase)) is { } d && d.Length > 11
-        ? Path.GetFullPath(d[11..].Trim('"')) : null;
+        ? Path.GetFullPath(d[11..].Trim('"'))
+        : Environment.GetEnvironmentVariable(DataDirVariable) is { Length: > 0 } env ? Path.GetFullPath(env) : null;
+
+    public const string DataDirVariable = "READYNETWORKWATCH_DATA";
 
     public static string DataDir { get; } = ResolveDataDir();
 

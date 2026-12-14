@@ -1,9 +1,11 @@
-// The companion's own window: what this PC shares, with whom, and pairing with a main app.
-import { REPO, api, post, action, live, getSettings, saveSettings } from './api.js';
+// The companion's own window: what this PC shares, with whom, pairing with a main app, and updates.
+import { api, post, action, live, getSettings } from './api.js';
 import { $, esc, icon, fmtRate, fmtDec, fmtAgo, toast, confirmBox, netIcon } from './util.js';
+import { mountUpdates } from './updates.js';
 
-const main = $('#c-main');
-let st = null, upd = null, auto = true, busy = false, shownKey = '', updTimer = 0;
+const main = $('#c-main'), foot = $('#c-foot');
+let st = null, upd = null, busy = false, shownKey = '', footKey = '', cardShown = false;
+const openUrl = url => action('openUrl', { url });
 
 async function applyTheme() {
   const s = await getSettings().catch(() => ({}));
@@ -14,15 +16,22 @@ async function applyTheme() {
 
 async function refresh() {
   try {
-    [st, upd] = await Promise.all([api('/api/companion'), api('/api/update').catch(() => upd)]);
-    auto = upd ? upd.auto !== false : auto;
+    st = await api('/api/companion');
     render();
-    // While an update downloads, follow its progress more closely.
-    clearTimeout(updTimer);
-    if (['downloading', 'starting'].includes(upd?.phase) || upd?.checking) updTimer = setTimeout(refresh, 800);
   }
   catch (e) { main.innerHTML = `<div class="card">${icon('alert')} Can't reach the companion's engine (${esc(e.message)}).</div>`; }
 }
+
+// The Updates card keeps itself current; the note at the top follows it. After an update (installed or not) the
+// window opens on the card, which says how it went.
+const updates = mountUpdates($('#c-upd'), {
+  openUrl,
+  onState(u) {
+    upd = u;
+    render();
+    if (u.afterUpdate && !cardShown) { cardShown = true; requestAnimationFrame(() => $('#c-upd').scrollIntoView({ block: 'start' })); }
+  },
+});
 
 async function companion(actionName, extra = {}) {
   if (busy) return;
@@ -60,7 +69,8 @@ function updateLive() {
 function render() {
   if (!st || st.role === 'main') return;
   const pairingOpen = st.pairing && st.pairing.until > Date.now();
-  const key = JSON.stringify([st, upd, live.meta.paused, live.meta.mode, pairingOpen ? Math.ceil((st.pairing.until - Date.now()) / 60000) : 0]);
+  const a = upd?.available && !upd.available.skipped ? upd.available : null;
+  const key = JSON.stringify([st, a?.version, live.meta.paused, live.meta.mode, pairingOpen ? Math.ceil((st.pairing.until - Date.now()) / 60000) : 0]);
   if (key === shownKey) { updateLive(); return; }
   shownKey = key;
   $('#c-sub').textContent = `This PC: ${st.name}. Its traffic is recorded here; the PCs you pair with can view it over your local network.`;
@@ -78,18 +88,9 @@ function render() {
     unknown: [false, 'Not running as administrator, so the firewall rule could not be checked. Windows may ask whether to allow the companion on private networks.'],
   }[st.firewall] || [false, ''];
 
-  const a = upd?.available, updBusy = ['downloading', 'starting'].includes(upd?.phase);
-  const updNote = upd?.checking ? 'Checking GitHub for a new version…'
-    : upd?.outcome === 'upToDate' ? 'You have the latest version.'
-    : upd?.outcome === 'none' ? 'No versions have been published on GitHub yet.'
-    : upd?.outcome === 'failed' ? (upd.error || 'The update check failed.') : '';
-
   main.innerHTML = `
     ${a ? `<div class="card comp-update">${icon('download')}<div class="grow"><b>Version ${esc(a.version)} of the companion is available.</b> You have ${esc(upd.current)}.
-        <a href="${esc(a.url)}" data-ext>What's new</a>
-        ${updBusy ? `<div class="muted" style="margin-top:6px">${esc(upd.message || '')}${upd.phase === 'downloading' ? ` ${Math.round((upd.progress || 0) * 100)}%` : ''}</div>`
-          : upd.phase === 'failed' || upd.phase === 'started' ? `<div class="muted" style="margin-top:6px">${esc(upd.message || '')}</div>` : ''}
-        <div style="margin-top:8px"><button class="btn sm primary" data-a="updInstall" ${updBusy || upd.demo ? 'disabled' : ''}>${icon('download', 14)} Update</button></div></div></div>` : ''}
+        <div style="margin-top:8px"><button class="btn sm primary" data-a="seeUpdate">See update</button></div></div></div>` : ''}
     ${!st.listening ? `<div class="card comp-warn">${icon('alert')}<div><b>Other PCs can't connect.</b> ${esc(st.error || 'The companion is not listening on the network.')}</div></div>` : ''}
     ${m.mode === 'polling' && !m.demo ? `<div class="card comp-warn">${icon('warn')}<div><b>Limited mode.</b> Without administrator rights Windows only shows which apps connect where, not how much data they move.
       <div style="margin-top:8px"><button class="btn sm primary" data-a="admin">${icon('shield', 14)} Restart as administrator</button></div></div></div>` : ''}
@@ -142,15 +143,15 @@ function render() {
       </label>
     </section>
 
-    <section class="card comp-foot muted">
+`;
+  // Below the Updates card: where map places come from, and that traffic stays here.
+  const footHtml = `<section class="card comp-foot muted">
       <div>${icon('globe', 14)} ${st.geo?.city ? `Places on the map come from the location database the paired PC sent (DB-IP ${esc(st.geo.edition || '')}).`
         : st.mains.length ? 'The paired PC sends its location database the next time it connects.' : 'The paired PC sends its location database after pairing, so this PC never downloads one.'}</div>
       <div>${icon('shield', 14)} Traffic history stays on this PC. Paired PCs read it over your local network through an encrypted connection; nothing goes to the internet.</div>
-      <div class="dim comp-ver">Version ${esc(st.version)}${st.demo ? ' · demo mode' : ''} · <a href="${REPO}" data-ext>github.com/seenixh/ReadyNetworkWatch</a>
-        · <button class="linkish" data-a="updCheck" ${upd?.checking ? 'disabled' : ''}>Check for updates</button>${updNote ? ` <span>${esc(updNote)}</span>` : ''}</div>
-      <label class="check dim"><input type="checkbox" id="c-autoupd" ${auto ? 'checked' : ''}> Check GitHub for a new version a minute after start and then once a day (nothing about this PC is sent)</label>
+      <div class="dim">Version ${esc(st.version)}${st.demo ? ' · demo mode' : ''}</div>
     </section>`;
-  main.querySelectorAll('a[data-ext]').forEach(x => x.onclick = e => { e.preventDefault(); action('openUrl', { url: x.href }); });
+  if (footHtml !== footKey) { footKey = footHtml; foot.innerHTML = footHtml; }
 }
 
 main.addEventListener('click', async e => {
@@ -159,18 +160,7 @@ main.addEventListener('click', async e => {
   if (b.dataset.a === 'pair') await companion('pair');
   else if (b.dataset.a === 'stopPair') await companion('stopPairing');
   else if (b.dataset.a === 'admin') action('restartAdmin');
-  else if (b.dataset.a === 'updCheck') {
-    b.disabled = true;
-    const r = await post('/api/update', { action: 'check' }).catch(e => ({ message: e.message }));
-    if (r.state) { upd = r.state; render(); } else toast(r.message || 'The update check failed.', 'error');
-  }
-  else if (b.dataset.a === 'updInstall') {
-    const ok = await confirmBox(`Update the companion to ${upd.available.version}?`, 'It is downloaded from GitHub and checked against its published checksum. Then Windows asks for permission, and Setup closes the companion, updates it and starts it again. Pairings and history are kept.', 'Update');
-    if (!ok) return;
-    const r = await post('/api/update', { action: 'install' }).catch(e => ({ ok: false, message: e.message }));
-    if (!r.ok) toast(r.message || 'The update could not start.', 'error', 6000);
-    refresh();
-  }
+  else if (b.dataset.a === 'seeUpdate') $('#c-upd').scrollIntoView({ behavior: 'smooth', block: 'start' });
   else if (b.dataset.a === 'pause') { await action(live.meta.paused ? 'resume' : 'pause'); await live.poll(); render(); }
   else if (b.dataset.remove) {
     const ok = await confirmBox(`Remove ${b.dataset.name}?`, `${b.dataset.name} will no longer be able to see this PC's traffic. To see it again, it has to pair again with a new code.`, 'Remove', true);
@@ -178,13 +168,7 @@ main.addEventListener('click', async e => {
   }
 });
 main.addEventListener('change', async e => {
-  if (e.target.id === 'c-autoupd') {
-    auto = e.target.checked;
-    await saveSettings({ checkForUpdates: auto }).catch(err => toast(err.message, 'error'));
-    toast(auto ? 'The companion checks for new versions once a day.' : 'Automatic update checks are off.', 'ok');
-    refresh();
-  }
-  else if (e.target.id === 'c-allow') {
+  if (e.target.id === 'c-allow') {
     await companion('allowChanges', { on: e.target.checked });
     toast(e.target.checked ? 'Paired PCs can now make changes here.' : 'Paired PCs can now only look.', 'ok');
   }
@@ -197,7 +181,7 @@ live.subscribe(() => {
   if (Date.now() - lastStatus > 3000) { lastStatus = Date.now(); refresh(); }
   else if (st) render();
 });
-window.chrome?.webview?.addEventListener('message', () => refresh());
+window.chrome?.webview?.addEventListener('message', () => { refresh(); updates.refresh(); });
 applyTheme();
 refresh();
 live.start(1000);

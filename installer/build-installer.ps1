@@ -33,4 +33,8 @@ Write-Host "Compiling installer with $iscc..."
 if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed (exit code $LASTEXITCODE)" }
 
 $setup = Join-Path $PSScriptRoot "Output\ReadyNetworkWatch-Setup-$version.exe"
+# The checksum goes in the GitHub release next to the installer; the app's updater checks it.
+$hash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLowerInvariant()
+[IO.File]::WriteAllText("$setup.sha256", "$hash  ReadyNetworkWatch-Setup-$version.exe`n", (New-Object Text.UTF8Encoding $false))
 Write-Host "Built $setup"
+Write-Host "SHA-256 $hash (in $setup.sha256)"

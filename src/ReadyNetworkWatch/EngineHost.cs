@@ -33,14 +33,15 @@ internal sealed class EngineHost : IDisposable
     private int _disposed;
     private DateTime _exitAt;
 
-    public EngineHost(bool demo, bool minimized)
+    /// <param name="afterUpdate">Setup opened Ready Network Watch again after an update it was started for.</param>
+    public EngineHost(bool demo, bool minimized, bool afterUpdate = false)
     {
         Minimized = minimized;
         Settings = AppSettings.Load();
         Engine = new TrafficEngine(Settings, new GeoIpService(), demo);
         Ui = new UiChannel(Settings);
         Web = new WebServer(Engine, Ui);
-        Web.Updates = Updates = new UpdateService(Settings, Ui, demo);
+        Web.Updates = Updates = new UpdateService(Settings, Ui, demo, afterUpdate);
         Engine.AlertRaised += Ui.Alert;
         if (AppRole.IsCompanion) Web.Companion = Companion = new CompanionServer(Engine, Web, Ui);
         else

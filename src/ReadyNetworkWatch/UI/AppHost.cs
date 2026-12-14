@@ -40,6 +40,7 @@ internal sealed class AppHost : ApplicationContext
     private string? _balloonRoute;
     private int _pendingPatches;
     private Task _patchChain = Task.CompletedTask;
+    private bool _updateCardShown;
 
     public AppHost(EngineClient client, AppSettings settings, bool demo, bool minimized, bool devTools, int enginePid, bool engineInProcess)
     {
@@ -88,6 +89,13 @@ internal sealed class AppHost : ApplicationContext
                 Status = r.Status;
                 UpdateTray();
                 foreach (var cmd in r.Cmds) await Handle(cmd);
+                // After an update (installed or not), the window opens on the Updates card, which says how it went.
+                if (r.Status.UpdateCard && !_updateCardShown)
+                {
+                    _updateCardShown = true;
+                    ShowDashboard(Companion ? null : "#/settings?focus=updates");
+                    try { await Client.UpdateCardShown(); } catch { }
+                }
             }
             catch when (Exiting) { break; }
             catch (Exception ex)
@@ -343,9 +351,11 @@ internal sealed class AppHost : ApplicationContext
     }
 
     /// <summary>
-    /// Starts an update installer the engine downloaded and verified. It is checked again here while held open, so it
-    /// can't be swapped between the check and the start. Windows asks for administrator rights; Setup then closes
-    /// Ready Network Watch (this process included), updates it and starts it again.
+    /// Starts an update installer the engine downloaded and verified (Download and install). It is checked again here
+    /// while held open, so it can't be swapped between the check and the start. Windows asks for administrator rights;
+    /// once Setup has them it sets this process's close event (<see cref="UpdateService.CloseEventName"/>), and Ready
+    /// Network Watch closes (the engine too). At the end Setup opens it again. If Setup ends without asking (the
+    /// administrator prompt was declined, or it stopped first), Ready Network Watch keeps running and says why.
     /// </summary>
     private void RunSetup(string? path, string? sha256, string? args)
     {
@@ -359,17 +369,39 @@ internal sealed class AppHost : ApplicationContext
                 var actual = Convert.ToHexStringLower(await SHA256.HashDataAsync(hold));
                 if (!string.Equals(actual, sha256, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidOperationException("The downloaded installer changed after it was checked, so it wasn't run.");
-                using var setup = Process.Start(new ProcessStartInfo(path, args ?? "") { UseShellExecute = true });
-                await Client.UpdateResult("started");
-                if (setup == null) return;
-                // Setup closes this process before it installs. If it ends while this process is still here, it stopped early.
-                await setup.WaitForExitAsync();
-                if (setup.ExitCode != 0)
-                    await Client.UpdateResult("failed", setup.ExitCode is 2 or 5 ? "Setup was cancelled." : $"Setup stopped with code {setup.ExitCode}.");
-            }
-            catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
-            {
-                try { await Client.UpdateResult("declined"); } catch { }   // "No" at the administrator prompt
+                using var close = new EventWaitHandle(false, EventResetMode.ManualReset, UpdateService.CloseEventName(Environment.ProcessId));
+                Process? setup;
+                try
+                {
+                    setup = Process.Start(new ProcessStartInfo(path, $"{args} /UPDATEPID={Environment.ProcessId}".Trim()) { UseShellExecute = true });
+                }
+                catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
+                {
+                    await Client.UpdateResult("declined");   // "No" at the administrator prompt
+                    return;
+                }
+                if (setup == null) throw new InvalidOperationException("Setup could not be started.");
+                using (setup)
+                {
+                    await Client.UpdateResult("started", null, setup.Id);
+                    Log.Info($"Started Setup for the update (process {setup.Id})");
+                    using var stopWaiting = new CancellationTokenSource();
+                    var asked = WaitAsync(close, stopWaiting.Token);
+                    var ended = setup.WaitForExitAsync();
+                    if (await Task.WhenAny(asked, ended) == asked)
+                    {
+                        Log.Info("Setup asked Ready Network Watch to close for the update");
+                        try { await Client.UpdateResult("closing"); } catch { }
+                        ExitApp(notifyEngine: true, waitForEngine: true);
+                        return;
+                    }
+                    stopWaiting.Cancel();
+                    int code = -1;
+                    try { code = setup.ExitCode; } catch (InvalidOperationException) { }
+                    var detail = code is 7 or 8 ? GitHubUpdates.DescribeSetupExit(code, GitHubUpdates.SetupLogPath(path))
+                        : $"Setup ended before it started installing, for example because Windows' administrator prompt was declined (code {code}).";
+                    await Client.UpdateResult("failed", detail);
+                }
             }
             catch (Exception ex)
             {
@@ -378,6 +410,14 @@ internal sealed class AppHost : ApplicationContext
             }
             finally { hold?.Dispose(); }
         });
+    }
+
+    private static Task WaitAsync(WaitHandle handle, CancellationToken ct)
+    {
+        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var wait = ThreadPool.RegisterWaitForSingleObject(handle, (_, timedOut) => { if (!timedOut) done.TrySetResult(); }, null, Timeout.Infinite, true);
+        ct.Register(() => { wait.Unregister(null); done.TrySetCanceled(); });
+        return done.Task;
     }
 
     public void ShowTrayHintOnce()
@@ -465,8 +505,12 @@ internal sealed class AppHost : ApplicationContext
         catch (Exception ex) { Log.Error("Open URL failed", ex); }
     }
 
-    /// <summary>Closes the windows and, unless the engine asked for this, tells the engine to stop too.</summary>
-    public void ExitApp(bool notifyEngine = true) => Ui(async () =>
+    /// <summary>
+    /// Closes the windows and, unless the engine asked for this, tells the engine to stop too. For an update
+    /// (<paramref name="waitForEngine"/>), it also waits for an engine in another process to end, since Setup waits for
+    /// this process before it replaces the program.
+    /// </summary>
+    public void ExitApp(bool notifyEngine = true, bool waitForEngine = false) => Ui(async () =>
     {
         if (Exiting) return;
         Exiting = true;
@@ -475,6 +519,16 @@ internal sealed class AppHost : ApplicationContext
         _tray.Visible = false;
         try { await _patchChain.WaitAsync(TimeSpan.FromSeconds(2)); } catch { }   // e.g. the dashboard's size and place
         if (notifyEngine) try { await Client.Action("exit").WaitAsync(TimeSpan.FromSeconds(2)); } catch { }
+        if (waitForEngine && !_engineInProcess)
+        {
+            try
+            {
+                using var engine = Process.GetProcessById(_enginePid);
+                if (!await Task.Run(() => engine.WaitForExit(20000))) Log.Warn("The engine did not stop within 20 seconds for the update");
+            }
+            catch (ArgumentException) { }                            // already gone
+            catch (Exception ex) { Log.Warn("Could not wait for the engine to stop: " + ex.Message); }
+        }
         _cts.Cancel();
         _tray.Dispose();
         ExitThread();

@@ -27,10 +27,10 @@ export async function mount(el, { params, setTitle }) {
       <div class="wm" id="wm"></div>
       <div class="float panel map-tools no-print">
         <div class="seg-ctl" id="win">${WINDOWS.map(([k, l]) => `<button data-k="${k}">${l}</button>`).join('')}</div>
-        <select class="input" id="colorby" title="Dot colours">
-          <option value="activity">Colour: activity</option>
-          <option value="direction">Colour: upload vs download</option>
-          <option value="app">Colour: top 3 apps</option>
+        <select class="input" id="colorby" title="Dot colors">
+          <option value="activity">Color: activity</option>
+          <option value="direction">Color: upload vs download</option>
+          <option value="app">Color: top 3 apps</option>
         </select>
         <label class="chk filters" title="Lines from your location"><span class="switch"><input type="checkbox" id="t-arcs"><span></span></span>Arcs</label>
         <label class="chk filters" title="Moving dots show data flowing: blue in, orange out"><span class="switch"><input type="checkbox" id="t-flow"><span></span></span>Flow</label>

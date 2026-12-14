@@ -210,11 +210,11 @@ onPcChange(() => {
   route();
 });
 
-/** Sidebar note when GitHub has a newer version of this PC's copy (checked by the engine, a minute after start and daily). */
+/** Sidebar note when GitHub has a newer version of this PC's copy that isn't skipped (checked by the engine, a minute after start and daily). */
 async function refreshUpdate() {
-  const u = await api('/api/update').catch(() => null);
+  const u = await api('/api/update', { local: true }).catch(() => null);
   const a = $('#side-update');
-  const v = u?.available?.version;
+  const v = u?.available && !u.available.skipped ? u.available.version : null;
   a.hidden = !v;
   if (v) {
     a.innerHTML = `${icon('download', 14)}<span>Version ${esc(v)} is available</span>`;
