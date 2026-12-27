@@ -52,6 +52,7 @@ internal sealed class AppHost : ApplicationContext
         DevTools = devTools;
         _enginePid = enginePid;
         _engineInProcess = engineInProcess;
+        LogReport.LearnNames(settings);
 
         _tray = new NotifyIcon { Icon = TrayArt.Tray(0, 0, false, false), Text = ProductName, Visible = true };
         _tray.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) ShowDashboard(null); };
@@ -210,6 +211,7 @@ internal sealed class AppHost : ApplicationContext
         if (Status is { Elevated: false, Demo: false })
             m.Items.Add(Item("Restart as administrator (full capture)", RestartElevated));
         m.Items.Add(Item("Updates and about", () => ShowDashboard("#/settings?focus=updates")));
+        m.Items.Add(Item("Save logs…", SaveLogs));
         m.Items.Add(new ToolStripSeparator());
         m.Items.Add(Item("Exit Ready Network Watch", () => ExitApp()));
     }
@@ -224,6 +226,7 @@ internal sealed class AppHost : ApplicationContext
         m.Items.Add(Item(paused ? "Resume monitoring" : "Pause monitoring", () => _ = Client.Action(paused ? "resume" : "pause")));
         if (Status is { Elevated: false, Demo: false })
             m.Items.Add(Item("Restart as administrator (full capture)", RestartElevated));
+        m.Items.Add(Item("Save logs…", SaveLogs));
         m.Items.Add(new ToolStripSeparator());
         m.Items.Add(Item("Exit Ready Network Watch Companion", () => ExitApp()));
     }
@@ -410,6 +413,60 @@ internal sealed class AppHost : ApplicationContext
             }
             finally { hold?.Dispose(); }
         });
+    }
+
+    // ------------------------------------------------------------------ logs
+
+    private bool _savingLogs;
+
+    /// <summary>
+    /// Save logs…: asks where, writes the log and a summary there as one text file, and says where it went. That is
+    /// all it does: nothing is sent anywhere. Works without the engine too, since its problems are in the log as well.
+    /// </summary>
+    public void SaveLogs() => _marshal.BeginInvoke(async () =>
+    {
+        if (_savingLogs || Exiting) return;
+        _savingLogs = true;
+        IWin32Window? owner = _dash is { IsDisposed: false, Visible: true } ? _dash : null;
+        try
+        {
+            string file;
+            using (var dlg = new SaveFileDialog
+            {
+                Title = "Save logs", FileName = LogReport.FileName, Filter = "Text file (*.txt)|*.txt", DefaultExt = "txt",
+                InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), AddToRecent = false,
+            })
+            {
+                if (dlg.ShowDialog(owner) != DialogResult.OK) return;
+                file = dlg.FileName;
+            }
+            await WriteLogs(file);
+            MessageBox.Show(owner, $"The logs were saved to:\n\n{file}\n\nPersonal details in it are masked.", "Save logs", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Saving the logs failed", ex);
+            MessageBox.Show(owner, "The logs could not be saved:\n\n" + ex.Message, "Save logs", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+        finally { _savingLogs = false; }
+    });
+
+    private async Task WriteLogs(string file)
+    {
+        var facts = new List<LogFact>();
+        try { facts.AddRange(await Client.LogFacts()); }
+        catch (Exception ex) { facts.Add(new("Engine", "not answering: " + ex.Message)); }
+        facts.Add(new("Windows shown by", _engineInProcess ? "the engine's process" : "their own process"));
+        facts.Add(new("Screens", string.Join(", ", Screen.AllScreens.Select(x => $"{x.Bounds.Width} × {x.Bounds.Height}{(x.Primary ? " (main)" : "")}")) + $", scaling {_marshal.DeviceDpi * 100 / 96}%"));
+        string webView;
+        try { webView = CoreWebView2Environment.GetAvailableBrowserVersionString() ?? "not found"; } catch (Exception ex) { webView = "not found: " + ex.Message; }
+        facts.Add(new("WebView2", "version " + webView));
+        await Task.Run(() =>
+        {
+            LogReport.LearnNames(Settings);
+            File.WriteAllText(file, LogReport.Build(facts, Log.Files), new System.Text.UTF8Encoding(true));
+        });
+        Log.Info("Logs saved to a file");
     }
 
     private static Task WaitAsync(WaitHandle handle, CancellationToken ct)

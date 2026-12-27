@@ -1,6 +1,6 @@
 // Settings: capture mode, location, geolocation database, alerts, widget, appearance, data & privacy, updates.
 // Beside the cards is a list of them with Find a setting above it (settings-index.js).
-import { post, action, getSettings, saveSettings, getMeta, live, inHost, pc, isRemote, remoteInfo, pcLabel, selectPc } from '../api.js';
+import { post, action, getSettings, saveSettings, getMeta, live, inHost, pc, isRemote, remoteInfo, pcLabel, selectPc, saveLogs, LOGS_DESC } from '../api.js';
 import { esc, icon, fmtBytes, fmtDec, fmtTime, fmtAgo, toast, confirmBox, h } from '../util.js';
 import { openExternal } from '../details.js';
 import { addPcDialog, renamePc, removePc } from '../pcs.js';
@@ -221,6 +221,11 @@ async function render() {
         <div id="fw"></div>
       </section>
 
+      <section class="card" id="sec-logs">
+        <div class="card-h"><h2>${icon('list', 16)} Logs</h2><span class="sub">errors and other problems, for tracking down a bug</span></div>
+        ${row('Save the logs to a file', LOGS_DESC, `<button class="btn" data-a="saveLogs">${icon('download', 14)} Save logs…</button>`)}
+      </section>
+
       <section class="card" id="sec-updates"></section>
 
       <section class="card about" id="sec-about">
@@ -286,7 +291,7 @@ function remoteMode() {
   // Reverse DNS belongs to the PC that records; it sits with the location database, which a companion doesn't manage.
   const rdns = st.el.querySelector('#reverseDns')?.closest('.set-row');
   if (rdns) st.el.querySelector('#sec-capture').append(rdns);
-  for (const id of ['home', 'geo', 'usage', 'widget', 'look', 'startup', 'data', 'updates', 'about']) st.el.querySelector('#sec-' + id)?.remove();
+  for (const id of ['home', 'geo', 'usage', 'widget', 'look', 'startup', 'data', 'logs', 'updates', 'about']) st.el.querySelector('#sec-' + id)?.remove();
   st.el.querySelector('#notifyAlerts')?.closest('.set-row')?.remove();
   const admin = st.el.querySelector('#sec-capture [data-a=admin]');
   if (admin) admin.outerHTML = `<span class="badge warning" title="Restart it as administrator on ${esc(name)} itself (tray icon → Restart as administrator)">${icon('warn', 12)} Limited mode</span>`;
@@ -534,6 +539,7 @@ function bind() {
           toast('Location saved', 'ok'); getMeta(true); render(); break;
         }
         case 'folder': action('openPath', { path: 'data' }); break;
+        case 'saveLogs': saveLogs(); break;
         case 'exAdd': addExclusion(); break;
         case 'wAdd': addWatch(); break;
         case 'consentOff':

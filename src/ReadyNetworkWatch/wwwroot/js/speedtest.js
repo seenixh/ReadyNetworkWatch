@@ -1,6 +1,6 @@
 // Speed tests, shared by the Network page and the widget: state polling, starting tests (with M-Lab consent),
 // and small renderers for results and the live readout. All speeds are bits per second.
-import { api, post, action } from './api.js';
+import { api, post, action, logError } from './api.js';
 import { h, esc, icon, fmtBits, fmtAgo, netIcon } from './util.js';
 import { openExternal } from './details.js';
 
@@ -23,7 +23,7 @@ class SpeedStore {
     this.busy = true;
     try {
       this.state = await api('/api/speedtest');
-      for (const fn of this.listeners) { try { fn(this.state); } catch (e) { console.error(e); } }
+      for (const fn of this.listeners) { try { fn(this.state); } catch (e) { logError(e); } }
     } catch { }
     finally { this.busy = false; }
     if (this.listeners.size) this.timer = setTimeout(() => this.poll(), this.state?.running ? 300 : document.hidden ? 30_000 : 6_000);

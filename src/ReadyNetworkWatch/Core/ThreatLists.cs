@@ -191,6 +191,9 @@ public sealed partial class ThreatLists : IDisposable
         finally { Updating = false; _busy.Release(); }
     }
 
+    /// <summary>A list's name for the log: one the user added goes by its address, which is theirs to know.</summary>
+    private static string LogName(Source src) => src.Id.StartsWith("custom-", StringComparison.Ordinal) ? PrivacyMask.Tag("list", src.Url) : src.Name;
+
     /// <summary>Downloads one list into its cache file. True when the file changed.</summary>
     private async Task<bool> FetchAsync(HttpClient http, Source src, string file)
     {
@@ -223,13 +226,13 @@ public sealed partial class ThreatLists : IDisposable
             }
             File.Move(tmp, file, true);
             lock (_gate) { _state[src.Id].Error = null; _state[src.Id].Updated = NetUtil.NowMs(); }
-            Log.Info($"Threat list {src.Name} downloaded");
+            Log.Info($"Threat list {LogName(src)} downloaded");
             return true;
         }
         catch (Exception ex)
         {
             lock (_gate) _state[src.Id].Error = ex.Message;
-            Log.Warn($"Threat list {src.Name} failed: {ex.Message}");
+            Log.Warn($"Threat list {LogName(src)} failed: {ex.Message}");
             return false;
         }
     }

@@ -47,6 +47,12 @@ internal static class Program
             Environment.ExitCode = UpdateSelfTest.Run(args[0][15..].Trim('"'));
             return;
         }
+        // Checks that personal details are masked in the log and the saved log file: --test-logs=<report file>.
+        if (args.Length == 1 && args[0].StartsWith("--test-logs=", StringComparison.OrdinalIgnoreCase))
+        {
+            Environment.ExitCode = LogSelfTest.Run(args[0][12..].Trim('"'));
+            return;
+        }
         AppPaths.Ensure();
         // Setup: take Windows' 3-day limit and battery conditions off the sign-in task it just made (see Startup.FixTask).
         if (args.Length == 1 && args[0].StartsWith("--fix-startup-task", StringComparison.OrdinalIgnoreCase))
@@ -120,7 +126,7 @@ internal static class Program
         Log.Role = "engine";
         var mutex = TryOwn(names.EngineMutex, out var first);
         if (!first) { SignalShow(names.ShowEvent, allowForeground: true); return; }
-        Log.Info($"Starting Ready Network Watch engine (demo={demo}, elevated={Capture.EtwCaptureSource.IsElevated()})");
+        Log.Start($"Starting the engine{(demo ? " (demo)" : "")}");
         using var host = new EngineHost(demo, minimized, afterUpdate);
         if (!Start(host)) return;
         // Sign-in tasks made before 1.6.1 stop the engine after 3 days and on battery power: lift that once.
@@ -128,7 +134,10 @@ internal static class Program
 
         bool StartUi(bool min) => ShellLauncher.Start(Environment.ProcessPath!, host.UiArgs(min, devTools), AppContext.BaseDirectory);
         if (StartUi(minimized))
+        {
             host.RunHeadless(() => StartUi(true));
+            Log.Info("The engine is closing");
+        }
         else
         {
             // No shell to start it through (Explorer not running): show the windows from here instead.
@@ -146,7 +155,7 @@ internal static class Program
         var mutex = TryOwn(names.EngineMutex, out var first);
         if (!first) { SignalShow(names.ShowEvent, allowForeground: true); return; }
         var uiMutex = TryOwn(names.UiMutex, out _);
-        Log.Info($"Starting Ready Network Watch (demo={demo}, minimized={minimized})");
+        Log.Start($"Starting in limited mode, engine and windows in one process{(demo ? " (demo)" : "")}");
         using var host = new EngineHost(demo, minimized, afterUpdate);
         if (!Start(host)) return;
         RunUi(names, new EngineClient(host.Web.Port, host.Settings.Token), demo, minimized, devTools, Environment.ProcessId, inProcess: true);
@@ -165,7 +174,7 @@ internal static class Program
             token = ReadToken();
             if (port == 0 || token == null) { Log.Warn("No running engine found to attach the windows to"); return; }
         }
-        Log.Info($"Starting Ready Network Watch windows (engine pid {enginePid}, port {port})");
+        Log.Start($"Starting the windows (engine process {enginePid}, port {port})");
         RunUi(names, new EngineClient(port, token), demo, minimized, devTools, enginePid, inProcess: false);
         GC.KeepAlive(mutex);
     }
@@ -201,6 +210,7 @@ internal static class Program
         }) { IsBackground = true, Name = "ShowSignal" }.Start();
 
         Application.Run(app);
+        Log.Info("The windows are closed");
         client.Dispose();
     }
 

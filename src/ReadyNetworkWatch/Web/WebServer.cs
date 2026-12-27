@@ -92,6 +92,16 @@ public sealed class WebServer : IAsyncDisposable
             System.Text.Json.Serialization.JsonNumberHandling.AllowNamedFloatingPointLiterals);
         var app = builder.Build();
 
+        // A request that fails says so in the log (the path only: what was asked about can be personal).
+        app.Use(async (ctx, next) =>
+        {
+            try { await next(); }
+            catch (Exception ex) when (!ctx.RequestAborted.IsCancellationRequested && ex is not BadHttpRequestException)
+            {
+                Log.Error($"{ctx.Request.Method} {ctx.Request.Path} failed", ex);
+                if (!ctx.Response.HasStarted) ctx.Response.StatusCode = 500;
+            }
+        });
         app.Use(async (ctx, next) =>
         {
             var host = ctx.Request.Host.Host;
@@ -129,7 +139,7 @@ public sealed class WebServer : IAsyncDisposable
         var path = ctx.Request.Path;
         // Pairing, the window process, updates and this PC's own windows always mean this PC.
         if (path.StartsWithSegments("/api/devices") || path.StartsWithSegments("/api/ui") || path.StartsWithSegments("/api/companion")
-            || path.StartsWithSegments("/api/update")) return null;
+            || path.StartsWithSegments("/api/update") || path.StartsWithSegments("/api/logs")) return null;
         var id = ctx.Request.Headers["X-RNW-Device"].ToString();
         if (id.Length == 0) id = ctx.Request.Query["pc"].ToString();
         return id.Length == 0 || id == "self" || id == Devices?.SelfId ? null : id;
@@ -313,6 +323,21 @@ public sealed class WebServer : IAsyncDisposable
                     return Results.Json(new { ok = true });
                 default: return Results.BadRequest(new { ok = false, message = "Unknown action" });
             }
+        });
+
+        // ---------------------------------------------------------------- logs (this PC's; a companion's are saved there)
+
+        // The window process saves the file (Save logs…); a dashboard open in a browser downloads it.
+        app.MapGet("/api/logs/facts", () => Results.Json(LogFacts()));
+        app.MapGet("/api/logs", () => Results.File(System.Text.Encoding.UTF8.GetBytes(LogReport.Build(LogFacts(), Log.Files)), "text/plain; charset=utf-8", LogReport.FileName));
+
+        // Errors in the pages themselves (dashboard, widget, companion window).
+        app.MapPost("/api/logs/page-error", async (HttpRequest r) =>
+        {
+            var body = await JsonNode.ParseAsync(r.Body) as JsonObject;
+            static string Cut(string? s, int max) => s == null ? "" : s.Length > max ? s[..max] + "…" : s;
+            Log.Error($"Page error in {Cut(body?["page"]?.ToString(), 60)}: {Cut(body?["error"]?.ToString(), 3000)}");
+            return Results.Json(new { ok = true });
         });
 
         // ---------------------------------------------------------------- paired PCs (main app)
@@ -533,6 +558,44 @@ public sealed class WebServer : IAsyncDisposable
             }
             return Results.Json(new { ok = true });
         });
+    }
+
+    /// <summary>
+    /// The summary at the top of a saved log: how this copy runs and is set up. Only what helps with a problem, and
+    /// never which servers, apps, networks or places there are: those are counted at most.
+    /// </summary>
+    public List<LogFact> LogFacts()
+    {
+        var e = _engine;
+        var s = e.Settings;
+        LogReport.LearnNames(s);
+        var facts = new List<LogFact>();
+        void Add(string name, Func<string> value)
+        {
+            try { facts.Add(new(name, value())); }
+            catch (Exception ex) { facts.Add(new(name, "unknown: " + ex.Message)); }
+        }
+        static string OnOff(bool on) => on ? "on" : "off";
+        Add("Capture", () => $"{e.Mode}{(e.Paused ? ", paused" : "")}. {e.ModeDetail}");
+        Add("Administrator", () => e.Elevated ? "yes" : "no");
+        Add("Running for", () => (DateTime.Now - System.Diagnostics.Process.GetCurrentProcess().StartTime) is var t && t.TotalDays >= 1
+            ? $"{(int)t.TotalDays} d {t.Hours} h" : $"{t.Hours} h {t.Minutes} min");
+        Add("Memory", () => $"{System.Diagnostics.Process.GetCurrentProcess().WorkingSet64 / 1_048_576} MB");
+        Add("Starts with Windows", () => Startup.State() switch { "task" => "yes, as administrator", "run" => "yes, in limited mode", var x => x });
+        Add("History", () => $"{e.Store.SizeBytes(e.DbPath) / 1_048_576.0:0.0} MB, minutes kept {s.MinuteRetentionDays} days, hours {s.HourRetentionDays} days");
+        Add("Location database", () => $"{e.Geo.Status}{(e.Geo.Edition is { } ed ? $", {ed} edition" : "")}, city {(e.Geo.HasCity ? "yes" : "no")}, owner {(e.Geo.HasAsn ? "yes" : "no")}, automatic updates {OnOff(s.GeoAutoUpdate)}"
+            + (e.Geo.Status == "error" ? $". {e.Geo.StatusDetail}" : ""));
+        Add("This PC's location", () => s.HomeLat != null ? "set" : "estimated from the time zone");
+        Add("Networks", () => NetworkInfo.Adapters() is { Count: > 0 } all ? string.Join(", ", all.Select(a => $"{a.Kind} ({a.LinkBps / 1_000_000} Mbps)")) : "none");
+        Add("Threat lists", () => $"{OnOff(s.Threats.Enabled)}, Spamhaus {OnOff(s.Threats.Spamhaus)}, Feodo {OnOff(s.Threats.Feodo)}, {s.Threats.CustomUrls.Count} added");
+        Add("Alerts", () => $"new apps {OnOff(s.AlertNewApps)}, new countries {OnOff(s.AlertNewCountries)}, inbound {OnOff(s.AlertInbound)}, unsigned {OnOff(s.AlertUnsigned)}, usage {OnOff(s.AlertUsage)}, upload over {s.UploadAlertMbPerMin} MB a minute, Windows notifications {OnOff(s.NotifyAlerts)}");
+        Add("Lists", () => $"{s.Exclusions.Count} exclusions, {s.Watch.Count} watched, {s.FirewallRules.Count} firewall blocks");
+        Add("Other settings", () => $"reverse DNS {OnOff(s.ReverseDns)}, loopback {(s.HideLoopback ? "hidden" : "shown")}, theme {s.Theme}, units {s.Units}, close to tray {OnOff(s.CloseToTray)}, start minimized {OnOff(s.StartMinimized)}");
+        if (Companion == null) Add("Widget", () => $"{(s.Widget.Visible ? "shown" : "hidden")}, {s.Widget.Mode}, {s.Widget.W} × {s.Widget.H}");
+        if (Updates != null) facts.Add(Updates.LogFact());
+        if (Devices != null) facts.AddRange(Devices.LogFacts());
+        if (Companion != null) facts.AddRange(Companion.LogFacts());
+        return facts;
     }
 
     private object HomeInfo()

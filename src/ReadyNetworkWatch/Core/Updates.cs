@@ -817,6 +817,16 @@ public sealed class UpdateService : IDisposable
         }
     }
 
+    /// <summary>Updates for a saved log.</summary>
+    public LogFact LogFact()
+    {
+        lock (_gate)
+            return new("Updates", $"automatic checks {(_settings.CheckForUpdates ? "on" : "off")}, "
+                + (_state.LastCheckUtc is { } at ? $"last checked {DateTime.SpecifyKind(at, DateTimeKind.Utc).ToLocalTime():yyyy-MM-dd HH:mm}" : "not checked yet")
+                + (_available is { } a ? $", version {a.VersionText} is available{(_state.IsSkipped(a) ? " (skipped)" : "")}" : "")
+                + (_problem != null ? $", problem: {_problem}" : ""));
+    }
+
     public void Dispose()
     {
         _timer.Dispose();

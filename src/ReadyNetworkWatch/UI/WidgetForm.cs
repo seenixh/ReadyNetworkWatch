@@ -102,6 +102,7 @@ internal sealed class WidgetForm : Form
             core.Settings.IsZoomControlEnabled = false;
             core.Settings.IsStatusBarEnabled = false;
             core.WebMessageReceived += OnMessage;
+            core.ProcessFailed += (_, a) => Log.Error($"Widget: a WebView2 process failed ({a.ProcessFailedKind}, {a.Reason}, exit code {a.ExitCode})");
             core.Navigate(_host.Client.Url("widget.html"));
         }
         catch (Exception ex) { Log.Error("Widget WebView2 init failed", ex); }

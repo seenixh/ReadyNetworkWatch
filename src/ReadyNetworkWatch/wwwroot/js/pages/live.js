@@ -1,5 +1,5 @@
 // Connections page: every flow (app ↔ remote endpoint) with live state, volumes and sorting.
-import { api, live } from '../api.js';
+import { api, live, logError } from '../api.js';
 import { esc, icon, appIcon, fmtBytes, fmtRate, fmtDur, fmtAgo, placeLabel, debounce } from '../util.js';
 import { openHost, appName } from '../details.js';
 
@@ -62,7 +62,7 @@ async function load() {
     if (st.app) q.set('app', st.app);
     st.flows = await api('/api/flows?' + q);
     render();
-  } catch (e) { console.error(e); }
+  } catch (e) { logError(e); }
 }
 
 function render() {

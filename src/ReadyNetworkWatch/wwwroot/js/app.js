@@ -1,5 +1,5 @@
 // Dashboard shell: navigation, live header, banners, routing.
-import { api, live, getMeta, action, inHost, pc, isRemote, remoteInfo, selectPc, onPcChange, localSettings, pcLabel } from './api.js';
+import { api, live, getMeta, action, inHost, pc, isRemote, remoteInfo, selectPc, onPcChange, localSettings, pcLabel, logError } from './api.js';
 import { renderPcs, renderChip, refreshPcs, seenKey } from './pcs.js';
 import { $, $$, icon, fmtRate, fmtBytes, fmtDec, sparkline, esc, prefs } from './util.js';
 import { closeDrawer } from './details.js';
@@ -59,13 +59,13 @@ async function route() {
   $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.r === (name === 'app' ? 'apps' : name)));
   // Same page, new params (e.g. focus another host): let it handle that in place.
   if (current && currentName === key && current.update) { current.update(arg, params); return; }
-  try { current?.unmount?.(); } catch (e) { console.error(e); }
+  try { current?.unmount?.(); } catch (e) { logError(e); }
   closeDrawer();
   pageEl.innerHTML = '';
   pageEl.scrollTop = 0;
   current = mod; currentName = key;
   try { await mod.mount(pageEl, { arg, params, name, setTitle }); }
-  catch (e) { console.error(e); pageEl.innerHTML = `<div class="page-pad"><div class="card">Something went wrong: ${esc(e.message)}</div></div>`; }
+  catch (e) { logError(e); pageEl.innerHTML = `<div class="page-pad"><div class="card">Something went wrong: ${esc(e.message)}</div></div>`; }
 }
 
 // ---------------------------------------------------------------- header + side live readouts
@@ -205,7 +205,7 @@ matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => ref
 onPcChange(() => {
   bannerKey = '';
   renderPcs(); renderChip();
-  try { current?.unmount?.(); } catch (e) { console.error(e); }
+  try { current?.unmount?.(); } catch (e) { logError(e); }
   current = null; currentName = '';
   route();
 });

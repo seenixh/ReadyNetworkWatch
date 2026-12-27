@@ -1,5 +1,5 @@
 // Reports: the history, sliced every useful way — over time, by app, by place, by company, by service.
-import { api, getMeta } from '../api.js';
+import { api, getMeta, logError } from '../api.js';
 import { esc, icon, appIcon, fmtBytes, fmtNum, fmtTime, fmtAgo, cssVar, sevBadge, tip, hideTip, regDomain, netIcon, pcParam } from '../util.js';
 import { MirrorChart, barList, heatmap, segmented, sankey } from '../charts.js';
 import { WorldMap } from '../worldmap.js';
@@ -143,7 +143,7 @@ async function load(quiet) {
     st.rep = rep;
     render(rep);
   } catch (e) {
-    console.error(e);
+    logError(e);
   } finally {
     if (st) st.el.querySelector('.report').style.opacity = '';
   }

@@ -61,32 +61,6 @@ public static class AppPaths
     }
 }
 
-public static class Log
-{
-    private static readonly object Gate = new();
-    /// <summary>Which process is writing: engine or ui (both share one log file).</summary>
-    public static string? Role { get; set; }
-
-    public static void Info(string msg) => Write("INFO", msg);
-    public static void Warn(string msg) => Write("WARN", msg);
-    public static void Error(string msg, Exception? ex = null) => Write("ERROR", ex == null ? msg : $"{msg}: {ex}");
-
-    private static void Write(string level, string msg)
-    {
-        try
-        {
-            lock (Gate)
-            {
-                var fi = new FileInfo(AppPaths.LogFile);
-                if (fi.Exists && fi.Length > 4_000_000)
-                    File.Move(AppPaths.LogFile, AppPaths.LogFile + ".old", true);
-                File.AppendAllText(AppPaths.LogFile, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff} [{level}]{(Role != null ? $" [{Role}]" : "")} {msg}{Environment.NewLine}");
-            }
-        }
-        catch { /* logging must never throw */ }
-    }
-}
-
 public sealed class WidgetSettings
 {
     // Sizes are in pixels at 100% display scaling. Drag an edge or corner of the widget to resize it,
@@ -195,6 +169,8 @@ public sealed class AppSettings
     public bool GeoAutoUpdate { get; set; }
     /// <summary>Look for a new version of Ready Network Watch on GitHub a minute after start and then once a day.</summary>
     public bool CheckForUpdates { get; set; } = true;
+    /// <summary>1 once the lines written before the log was masked (1.8.0) have been masked too.</summary>
+    public int LogsMasked { get; set; }
     /// <summary>Companies (network owners) and countries to be told about (changed only through the watch/unwatch actions).</summary>
     public List<ExclusionRule> Watch { get; set; } = new();
     /// <summary>The user accepted M-Lab's data policy (internet speed tests publish the public IP address).</summary>

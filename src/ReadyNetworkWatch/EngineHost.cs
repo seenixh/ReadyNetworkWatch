@@ -38,6 +38,8 @@ internal sealed class EngineHost : IDisposable
     {
         Minimized = minimized;
         Settings = AppSettings.Load();
+        LogReport.LearnNames(Settings);
+        if (Settings.LogsMasked < 1 && Log.MaskOlderLines()) { Settings.LogsMasked = 1; Settings.Save(); }
         Engine = new TrafficEngine(Settings, new GeoIpService(), demo);
         Ui = new UiChannel(Settings);
         Web = new WebServer(Engine, Ui);

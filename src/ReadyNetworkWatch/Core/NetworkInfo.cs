@@ -157,6 +157,7 @@ public static class NetworkInfo
                 }
                 if (a.Up && a.Network == null && a.Kind is "wifi" or "ethernet" or "cellular" or "vpn")
                     a.Network = ProfileName(a, ip);
+                PrivacyMask.AddNetwork(a.Network);          // never in the log, not even inside an error message
                 if (!a.Up) continue;
                 // No address of its own (filter drivers, miniports, unplugged virtual adapters): nothing to show or test.
                 if (a.Ipv4.Count == 0 && a.Ipv6.Count == 0) continue;

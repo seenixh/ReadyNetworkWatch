@@ -60,6 +60,7 @@ All screenshots show demo mode (generated sample traffic). More in [Screenshots]
   The gauge button next to the pin swaps the map for speed tests: the live readout, buttons for the internet and Wi-Fi/Ethernet tests, and your latest results. While the tests show, the button becomes a globe; press it to bring the map back. The PC button shows a monitored PC in the widget instead of this one: pick it from the list (its name replaces the app name, in gold) and pick this PC to go back; the widget remembers the choice. Right-click exclusions then go to that PC, and opening the dashboard opens it on that PC. Hovering a dot shows its details in a card beside the widget, so it doesn't cover the map. Right-clicking a server (a dot or a list row) offers to exclude it, its host name, its app, its company or its country. The pin button keeps the widget on top; unpinned, it is a normal window, or it can sit on the desktop behind your windows. Drag the top edge to move it (it snaps to screen edges). Drag any edge or corner to resize it, up to 880 × 1000. Double-click it to open the dashboard.
 - **Themes**: dark, dark gray, medium gray, light gray and light, or follow Windows (Settings → Appearance & units). Each gray has its own chart and map colors, checked to stay readable on that gray (medium gray uses lighter colors for every mark).
 - **Settings**: beside the cards is a list of the sections that follows the scrolling; click one to go to it. **Find a setting** above it (Ctrl+F) finds a setting by the words on it, in its description or among its choices, the best matches first. Enter or a click goes to one and outlines it for a moment, the arrow keys go through the results, and Esc clears the search. In a narrow window the list makes way for the settings.
+- **Save logs**: puts the app's log and a summary of its setup into one text file, with personal details masked, for tracking down a bug. More under [Saving the logs](#saving-the-logs).
 - **Tray icon**: the app's gold up/down mark, full size. Each arrow turns solid black while data moves that way (up = sending, down = receiving) and fades when idle. Paused shows a pause sign; limited mode adds an amber dot. Hover it for current speeds and the top apps.
 - **Monitored PCs**: watch other PCs from this one. Install **Ready Network Watch Companion** on another PC (the same installer; choose *Companion*), pair it with a one-time code, and it appears under **Monitored PCs** in the sidebar. Click a PC and every page (map, connections, apps, network, reports, search, alerts, settings) shows that PC; its name is in the page header, the selected PC is in gold, a dot shows whether it is online (hover for its address and when its data last arrived), and a red badge counts its new alerts. Right-click a PC to rename or remove it. More under [Watching other PCs](#watching-other-pcs).
 - **Exclusions**: traffic you don't want to see. Exclude an IP address, a host name (which also covers its subdomains), an app, a company or a country from the widget's right-click menu, a server's details panel, an app's page, Search, or **Settings → Exclusions**. Excluded traffic isn't counted, mapped, recorded or alerted on, and reports leave out history recorded before you excluded it. It is not blocked; use a firewall rule for that. Removing an exclusion brings its history back into reports.
@@ -159,6 +160,14 @@ With full capture, Ready Network Watch runs as two processes. A background engin
 
 Placing servers on the map needs the free **DB-IP Lite** databases (city + ASN, ~70 MB download, ~130 MB unpacked, CC BY 4.0). Install them in **Settings → Geolocation database** (or follow the banner). After that, all lookups run offline. DB-IP publishes a new edition each month. Settings shows which edition you have, and **Update** only downloads when a newer one is available. Turn on **Update automatically** to let the app check every 12 hours and install a new edition when one comes out. Each time, you get an info alert.
 
+### Saving the logs
+
+**Save logs…** is in **Settings → Logs**, in the tray menu, and in the companion's window. It asks where to save, writes one text file there and tells you where it is. The app doesn't send it anywhere.
+
+The file has the app and Windows versions, how the app is set up, the latest errors and warnings, and the log: starts and stops, errors and crashes with their details, and warnings.
+
+Personal details are masked when the log is written, and again when it is saved: names, user and account names, the names of PCs and networks, email, IP and hardware addresses, home folders, locations, IDs and keys. The same name always gets the same tag on a PC, such as `<pc-1a2b>`, so you can still tell which lines belong together. Which servers, apps and places your traffic went to is not in the file. Lines written by versions before 1.8.0 are masked the first time 1.8.0 starts. Masking looks for known names and patterns, so have a look through the file before you give it to anyone.
+
 ### Demo mode
 
 To try every screen with realistic sample traffic (stored separately from your real history):
@@ -167,11 +176,11 @@ To try every screen with realistic sample traffic (stored separately from your r
 dotnet run --project src\ReadyNetworkWatch -- --demo
 ```
 
-Other flags: `--minimized` (start in the tray), `--devtools` (enable WebView2 dev tools). For testing and screenshots: `--data-dir=<folder>` (or the `READYNETWORKWATCH_DATA` environment variable) runs a separate copy with its own data (for example a main app and a `--companion` side by side), and `--pc-name=<name>` shows that name instead of the computer's. A test copy never uses the sign-in task. When it isn't running as administrator, it can take releases from a test feed (`READYNETWORKWATCH_UPDATE_URL`, which may be on this PC). Installers built with `/DTestDir=<folder>` install into `<folder>\app` for the current user only and change nothing else on the PC, for trying updates with such a copy. `--test-updates=<report file>` runs checks of the update logic that need no network.
+Other flags: `--minimized` (start in the tray), `--devtools` (enable WebView2 dev tools). For testing and screenshots: `--data-dir=<folder>` (or the `READYNETWORKWATCH_DATA` environment variable) runs a separate copy with its own data (for example a main app and a `--companion` side by side), and `--pc-name=<name>` shows that name instead of the computer's. A test copy never uses the sign-in task. When it isn't running as administrator, it can take releases from a test feed (`READYNETWORKWATCH_UPDATE_URL`, which may be on this PC). Installers built with `/DTestDir=<folder>` install into `<folder>\app` for the current user only and change nothing else on the PC, for trying updates with such a copy. `--test-updates=<report file>` runs checks of the update logic that need no network. `--test-logs=<report file>` checks that personal details are masked in the log and the saved file.
 
 ## Data & privacy
 
-- Data lives in `%LOCALAPPDATA%\ReadyNetworkWatch`: `history.db` (SQLite), `settings.json`, `geo\` and the log.
+- Data lives in `%LOCALAPPDATA%\ReadyNetworkWatch`: `history.db` (SQLite), `settings.json`, `geo\` and the log (`readynetworkwatch.log`, with [personal details masked](#saving-the-logs)).
 - Minute-level history is kept 3 days and hourly history 365 days. Both can be changed in Settings, where you can also export or delete everything.
 - The dashboard is served only on `127.0.0.1` and protected by a random per-install token.
 - The app itself makes only these network requests:
@@ -192,7 +201,7 @@ Other flags: `--minimized` (start in the tray), `--devtools` (enable WebView2 de
 src/ReadyNetworkWatch/
   Capture/      ETW kernel capture (admin), TCP-table polling (limited), demo generator
   Enrichment/   GeoIP (DB-IP mmdb), DNS/reverse DNS names, process & signature info, classifier
-  Core/         traffic engine, SQLite history, report builder, settings, firewall/startup helpers, updates
+  Core/         traffic engine, SQLite history, report builder, settings, firewall/startup helpers, updates, log and masking
   Web/          local HTTP API (Kestrel) for the UI
   Remote/       companion server (pairing, HTTPS relay, discovery) and the main app's paired-PC manager
   UI/           tray, dashboard window, desktop widget (WebView2)

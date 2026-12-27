@@ -115,7 +115,7 @@ class LiveStore {
       this.meta = { mode: d.mode, modeDetail: d.modeDetail, elevated: d.elevated, demo: d.demo, paused: d.paused, started: d.started };
       this.v = d.v;
       this.connected = true;
-      for (const fn of this.listeners) { try { fn(this, { initial, newAlerts }); } catch (e) { console.error(e); } }
+      for (const fn of this.listeners) { try { fn(this, { initial, newAlerts }); } catch (e) { logError(e); } }
     } catch (e) {
       this.connected = false;
       for (const fn of this.listeners) { try { fn(this, { error: e }); } catch { } }
@@ -189,7 +189,7 @@ export function selectPc(id) {
   sessionStorage.setItem('rnw-pc', id);
   settingsCache = null; metaCache = null;
   live.clear();
-  for (const fn of pcListeners) { try { fn(pc); } catch (e) { console.error(e); } }
+  for (const fn of pcListeners) { try { fn(pc); } catch (e) { logError(e); } }
   live.poll();
   return true;
 }
@@ -213,3 +213,32 @@ export function hostMessage(msg) {
   try { window.chrome?.webview?.postMessage(msg); } catch { }
 }
 export const inHost = !!window.chrome?.webview;
+
+// ---------------------------------------------------------------- errors in the pages, for the log
+
+const logged = new Set();
+/** Puts an error in this PC's log (each one once, at most 20 a page). The engine masks personal details. */
+export function logError(e) {
+  console.error(e);
+  const text = String(e?.stack || e?.message || e);
+  // The engine not answering is in the log already, and can't be told anyway; the browser's note about resizing is harmless.
+  if (/Failed to fetch|NetworkError|ResizeObserver loop/.test(text) || e?.offline || logged.has(text) || logged.size >= 20) return;
+  logged.add(text);
+  // Only the page's name: what follows can be an app or an address (#/app/name, #/search?q=...).
+  const page = location.pathname.replace(/^\//, '') + location.hash.split('?')[0].split('/').slice(0, 2).join('/');
+  fetch('/api/logs/page-error', { method: 'POST', headers: headers({ 'Content-Type': 'application/json' }, true), body: JSON.stringify({ page, error: text }) }).catch(() => { });
+}
+window.addEventListener('error', e => logError(e.error || `${e.message} (${e.filename}:${e.lineno})`));
+window.addEventListener('unhandledrejection', e => logError(e.reason));
+
+/** Save logs…: the app asks where. A dashboard open in a browser downloads the file instead. */
+export function saveLogs() {
+  if (inHost) { hostMessage({ cmd: 'saveLogs' }); return; }
+  const a = Object.assign(document.createElement('a'), { href: '/api/logs', download: '' });
+  document.body.append(a); a.click(); a.remove();
+  toast('Your browser saves the logs, usually in your Downloads folder.', 'ok', 6000);
+}
+/** What Save logs… puts in the file, for the cards that offer it. */
+export const LOGS_DESC = 'Puts the log, the app and Windows versions and a summary of the settings into one text file, in the place you choose. '
+  + 'Personal details are masked: names, accounts, PC and network names, email and IP addresses, home folders and locations. '
+  + 'Which servers and apps this PC’s traffic went to is not in it.';

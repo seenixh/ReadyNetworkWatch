@@ -62,6 +62,7 @@ internal sealed class DashboardForm : Form
             core.Settings.IsPasswordAutosaveEnabled = false;
             core.NewWindowRequested += (_, a) => { a.Handled = true; _host.OpenUrl(a.Uri); };
             core.WebMessageReceived += OnMessage;
+            core.ProcessFailed += (_, a) => Log.Error($"Dashboard: a WebView2 process failed ({a.ProcessFailedKind}, {a.Reason}, exit code {a.ExitCode})");
             core.NavigationCompleted += (_, _) =>
             {
                 _ready = true;
@@ -92,6 +93,7 @@ internal sealed class DashboardForm : Form
             using var doc = JsonDocument.Parse(e.WebMessageAsJson);
             var cmd = doc.RootElement.GetProperty("cmd").GetString();
             if (cmd == "openUrl" && doc.RootElement.TryGetProperty("url", out var u)) _host.OpenUrl(u.GetString() ?? "");
+            else if (cmd == "saveLogs") _host.SaveLogs();
         }
         catch { }
     }

@@ -132,7 +132,7 @@ public sealed class CompanionServer : IAsyncDisposable
         {
             if (Authenticate(ctx) is not { } m) return Results.StatusCode(401);
             lock (_gate) { _data.Mains.RemoveAll(x => x.Id == m.Id); Save(); }
-            Log.Info($"Companion: {m.Name} removed itself");
+            Log.Info($"Companion: {PrivacyMask.Pc(m.Name)} removed itself");
             return Results.Json(new { ok = true });
         });
         app.MapPut("/rnw/geo/{which}", Geo);
@@ -188,7 +188,7 @@ public sealed class CompanionServer : IAsyncDisposable
             });
             Save();
         }
-        Log.Info($"Companion: paired with {name} ({ctx.Connection.RemoteIpAddress})");
+        Log.Info($"Companion: paired with {PrivacyMask.Pc(name)} ({PrivacyMask.Pc(ctx.Connection.RemoteIpAddress?.ToString())})");
         // Always tell the person at this PC: someone can now see its traffic.
         _ui.Post("alert", new JsonObject
         {
@@ -261,7 +261,7 @@ public sealed class CompanionServer : IAsyncDisposable
         try
         {
             await _engine.Geo.InstallAsync(which, ctx.Request.Body, edition.Length == 7 ? edition : null, ctx.RequestAborted);
-            Log.Info($"Companion: received the location database ({which}, {edition}) from {m.Name}");
+            Log.Info($"Companion: received the location database ({which}, {edition}) from {PrivacyMask.Pc(m.Name)}");
             return Results.Json(new { ok = true });
         }
         catch (Exception ex)
@@ -428,6 +428,19 @@ public sealed class CompanionServer : IAsyncDisposable
                 geo = new { edition = _engine.Geo.HasCity ? _engine.Geo.Edition : null, city = _engine.Geo.HasCity },
             };
         }
+    }
+
+    /// <summary>The network side for a saved log, without names or addresses.</summary>
+    public IEnumerable<LogFact> LogFacts()
+    {
+        lock (_gate)
+            return new LogFact[]
+            {
+                new("Paired with", _data.Mains.Count switch { 0 => "no PC", 1 => "1 PC", var n => $"{n} PCs" }),
+                new("Listening", Listening ? $"yes, port {Port}" : $"no: {Error}"),
+                new("Firewall rule", Firewall ?? "unknown"),
+                new("Paired PCs can make changes", _data.AllowChanges ? "yes" : "no"),
+            };
     }
 
     public void SetAllowChanges(bool on)

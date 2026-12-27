@@ -1,5 +1,5 @@
 // The companion's own window: what this PC shares, with whom, pairing with a main app, and updates.
-import { api, post, action, live, getSettings } from './api.js';
+import { api, post, action, live, getSettings, saveLogs, LOGS_DESC } from './api.js';
 import { $, esc, icon, fmtRate, fmtDec, fmtAgo, toast, confirmBox, netIcon } from './util.js';
 import { mountUpdates } from './updates.js';
 
@@ -32,6 +32,11 @@ const updates = mountUpdates($('#c-upd'), {
     if (u.afterUpdate && !cardShown) { cardShown = true; requestAnimationFrame(() => $('#c-upd').scrollIntoView({ block: 'start' })); }
   },
 });
+
+$('#c-logs').innerHTML = `<div class="card-h"><h2>${icon('list', 16)} Logs</h2></div>
+  <div class="set-row"><div><div class="t">Save the logs to a file</div><div class="d">${LOGS_DESC}</div></div>
+    <div class="ctl"><button class="btn">${icon('download', 14)} Save logs…</button></div></div>`;
+$('#c-logs button').onclick = saveLogs;
 
 async function companion(actionName, extra = {}) {
   if (busy) return;

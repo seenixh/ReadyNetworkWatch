@@ -128,7 +128,7 @@ public sealed class DeviceManager : IDisposable
                 c.Status = st; c.LastOk = DateTime.UtcNow; c.Failures = 0; c.Error = null; c.Revoked = false;
                 d.LastSeen = NetUtil.NowMs();
                 if (st?["name"]?.ToString() is { Length: > 0 } mn && mn != d.MachineName) { d.MachineName = mn; Save(); }
-                if (wasOff) Log.Info($"Paired PC {d.Name} is online ({d.Host})");
+                if (wasOff) Log.Info($"Paired PC {PrivacyMask.Pc(d.Name)} is online ({PrivacyMask.Pc(d.Host)})");
             }
             PassOnAlerts(d, st?["alerts"] as JsonArray);
             MaybeSendGeo(d, c, st?["geo"] as JsonObject);
@@ -144,7 +144,7 @@ public sealed class DeviceManager : IDisposable
                 rediscover = c.Failures >= 2 && DateTime.UtcNow - c.LastDiscovery > TimeSpan.FromMinutes(1);
                 if (rediscover) c.LastDiscovery = DateTime.UtcNow;
             }
-            if (c.Failures == 1) Log.Info($"Paired PC {d.Name} isn't answering at {d.Host}: {c.Error}");
+            if (c.Failures == 1) Log.Info($"Paired PC {PrivacyMask.Pc(d.Name)} isn't answering at {PrivacyMask.Pc(d.Host)}: {c.Error}");
             // Its address may have changed (the router handed out a new one): look for it by its id.
             if (rediscover) _ = Rediscover(d);
         }
@@ -189,7 +189,7 @@ public sealed class DeviceManager : IDisposable
         {
             try
             {
-                Log.Info($"Sending the location database ({mine}) to {d.Name}");
+                Log.Info($"Sending the location database ({mine}) to {PrivacyMask.Pc(d.Name)}");
                 foreach (var which in new[] { "asn", "city" })
                 {
                     await using var fs = new FileStream(GeoIpService.FileFor(which), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
@@ -199,11 +199,11 @@ public sealed class DeviceManager : IDisposable
                     using var r = await c.Http.PutAsync($"/rnw/geo/{which}?edition={mine}", content, cts.Token);
                     r.EnsureSuccessStatusCode();
                 }
-                Log.Info($"Sent the location database to {d.Name}");
+                Log.Info($"Sent the location database to {PrivacyMask.Pc(d.Name)}");
             }
             catch (Exception ex)
             {
-                Log.Warn($"Sending the location database to {d.Name} failed: {ex.Message}");
+                Log.Warn($"Sending the location database to {PrivacyMask.Pc(d.Name)} failed: {ex.Message}");
                 lock (_gate) c.GeoRetryAt = DateTime.UtcNow.AddHours(1);
             }
             finally { lock (_gate) c.GeoSending = false; }
@@ -218,7 +218,7 @@ public sealed class DeviceManager : IDisposable
             if (hit == null || (hit.Address == d.Host && hit.Port == d.Port)) return;
             lock (_gate)
             {
-                Log.Info($"Paired PC {d.Name} moved from {d.Host} to {hit.Address}");
+                Log.Info($"Paired PC {PrivacyMask.Pc(d.Name)} moved from {PrivacyMask.Pc(d.Host)} to {PrivacyMask.Pc(hit.Address)}");
                 d.Host = hit.Address; d.Port = hit.Port;
                 var old = _conns[d.Id].Http;
                 _conns[d.Id].Http = MakeClient(d);
@@ -261,6 +261,23 @@ public sealed class DeviceManager : IDisposable
                     };
                 }).ToList(),
             };
+        }
+    }
+
+    /// <summary>The paired PCs for a saved log: their versions and state, without their names.</summary>
+    public IEnumerable<LogFact> LogFacts()
+    {
+        lock (_gate)
+        {
+            var facts = new List<LogFact> { new("Monitored PCs", _data.Devices.Count == 0 ? "none" : $"{_data.Devices.Count}") };
+            foreach (var d in _data.Devices)
+            {
+                var c = _conns[d.Id];
+                facts.Add(new("  " + PrivacyMask.Pc(d.Name), c.Revoked ? "no longer accepts this PC"
+                    : $"{(Online(c) ? "online" : "offline")}, companion {c.Status?["version"]?.ToString() ?? "(version unknown)"}, capture {c.Status?["mode"]?.ToString() ?? "unknown"}"
+                      + (c.Error != null ? $", {c.Error}" : "")));
+            }
+            return facts;
         }
     }
 
@@ -310,7 +327,7 @@ public sealed class DeviceManager : IDisposable
             Save();
         }
         c.Http.Dispose();
-        Log.Info($"Removed paired PC {d.Name}");
+        Log.Info($"Removed paired PC {PrivacyMask.Pc(d.Name)}");
         return true;
     }
 
@@ -415,7 +432,7 @@ public sealed class DeviceManager : IDisposable
         }
         catch (Exception ex)
         {
-            Log.Warn($"Pairing with {address} failed: {ex.Message}");
+            Log.Warn($"Pairing with {PrivacyMask.Pc(address)} failed: {ex.Message}");
             return (false, $"Couldn't reach {address}. Check that Ready Network Watch Companion is running there and that both PCs are on the same network.", null);
         }
         if (seen == null || reply["id"]?.ToString() is not { Length: > 0 } id || reply["key"]?.ToString() is not { Length: > 0 } key)
@@ -440,7 +457,7 @@ public sealed class DeviceManager : IDisposable
             _conns[id] = c = new Conn { Http = MakeClient(d) };
             Save();
         }
-        Log.Info($"Paired with {name} at {address}");
+        Log.Info($"Paired with {PrivacyMask.Pc(name)} at {PrivacyMask.Pc(address)}");
         await PollOne(d, c);
         return (true, $"Paired with {name}. Click it under Monitored PCs to see its traffic.", id);
     }

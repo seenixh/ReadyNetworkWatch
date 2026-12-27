@@ -56,6 +56,13 @@ internal sealed class EngineClient : IDisposable
     public async Task<AppSettings> GetSettings(CancellationToken ct = default) =>
         (await _http.GetFromJsonAsync<AppSettings>("/api/settings", AppSettings.JsonOpts, ct))!;
 
+    /// <summary>The engine's part of the summary in a saved log.</summary>
+    public async Task<List<LogFact>> LogFacts()
+    {
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        return (await _http.GetFromJsonAsync<List<LogFact>>("/api/logs/facts", Opts, cts.Token))!;
+    }
+
     /// <summary>Merges <paramref name="patch"/> into the engine's settings and returns the result.</summary>
     public async Task<AppSettings?> PatchSettings(object patch)
     {

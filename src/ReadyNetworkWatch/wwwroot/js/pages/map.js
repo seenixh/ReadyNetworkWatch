@@ -1,5 +1,5 @@
 // World map page: live (or historical) endpoints as dots with hover details, zoom/cluster, arcs from home.
-import { live, api, getMeta, action } from '../api.js';
+import { live, api, getMeta, action, logError } from '../api.js';
 import { WorldMap } from '../worldmap.js';
 import { MirrorChart } from '../charts.js';
 import { h, esc, icon, fmtBytes, fmtRate, fmtNum, fmtAgo, placeLabel, regDomain, tip, hideTip, toast, debounce, cssVar, appIcon } from '../util.js';
@@ -206,7 +206,7 @@ async function refresh(force = false) {
     state.el.querySelector('#ts-d').textContent = fmtRate(live.rate.down);
     state.el.querySelector('#ts-u').textContent = fmtRate(live.rate.up);
     if (state.hoverIp && state.lastHoverEvt) onHover(state.map.hoverItem, state.lastHoverEvt, true);
-  } catch (e) { console.error(e); }
+  } catch (e) { logError(e); }
   finally { refreshing = false; }
 }
 
